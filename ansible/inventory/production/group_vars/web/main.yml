@@ -116,3 +116,20 @@ certbot_agree_tos: true
 certbot_no_eff_email: true
 certbot_force_renewal: false
 certbot_staging: false
+
+# Monitoring project-specific overrides
+monitoring_enabled: true
+monitoring_root_dir: /srv/monitoring
+monitoring_domain: grafana.last.international
+
+# Public application URL checked by blackbox exporter.
+# This is the app domain, not the Grafana domain.
+monitoring_public_base_url: "https://last.international"
+monitoring_public_home_url: "{{ monitoring_public_base_url }}/"
+monitoring_public_healthcheck_url: "{{ monitoring_public_base_url }}/healthz"
+
+monitoring_basic_auth_username: admin
+
+monitoring_alerting_contact_point_name: telegram-cherryserver-production
+monitoring_alerting_folder_name: Cherryserver Alerts
+monitoring_alerting_rule_group_name: cherryserver-production
