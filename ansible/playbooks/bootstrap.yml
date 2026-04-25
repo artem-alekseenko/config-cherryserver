@@ -7,9 +7,15 @@
   vars:
     docker_repo_enabled: true
 
+    # Bootstrap must be HTTP-only because certificates do not exist yet.
     nginx_tls_enabled: false
     nginx_http3: false
     nginx_alt_svc: ""
+
+    # During bootstrap, Nginx must serve ACME challenges for every domain
+    # requested by Certbot, including monitoring/Grafana domains.
+    nginx_server_names: "{{ certbot_domains }}"
+
     nginx_disable_default_site: false
 
   roles:
