@@ -24,7 +24,7 @@ common_packages:
   - acl
 
 managed_users:
-  - name: ansible-admin_cherryserver
+  - name: ansible-admin
     comment: Ansible automation user
     groups:
       - sudo
