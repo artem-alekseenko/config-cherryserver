@@ -1,0 +1,8 @@
+---
+- name: Monitoring | Render Prometheus configuration
+  ansible.builtin.template:
+    src: prometheus.yml.j2
+    dest: "{{ monitoring_prometheus_dir }}/prometheus.yml"
+    owner: root
+    group: root
+    mode: "0644"

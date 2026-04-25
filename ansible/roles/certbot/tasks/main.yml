@@ -1,0 +1,169 @@
+---
+- name: Certbot | Assert certbot settings are configured when enabled
+  ansible.builtin.assert:
+    that:
+      - certbot_email | length > 0
+      - certbot_domains | length > 0
+      - certbot_webroot_path | length > 0
+    fail_msg: >-
+      certbot is enabled, but one or more required variables are empty.
+    success_msg: >-
+      certbot settings are configured.
+  when: certbot_enabled | bool
+
+- name: Certbot | Ensure shared TLS support files are present
+  ansible.builtin.import_tasks: shared_tls_files.yml
+  when: certbot_enabled | bool
+
+- name: Certbot | Ensure certbot packages are installed
+  ansible.builtin.apt:
+    name: "{{ certbot_packages }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+  when: certbot_enabled | bool
+
+- name: Certbot | Ensure certbot webroot directory exists
+  ansible.builtin.file:
+    path: "{{ certbot_webroot_path }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: certbot_enabled | bool
+
+- name: Certbot | Derive primary certbot domain
+  ansible.builtin.set_fact:
+    certbot_primary_domain: "{{ certbot_domains[0] }}"
+  when: certbot_enabled | bool
+  changed_when: false
+
+- name: Certbot | Initialize certbot domain argv
+  ansible.builtin.set_fact:
+    certbot_domain_argv: []
+  when: certbot_enabled | bool
+  changed_when: false
+
+- name: Certbot | Append certbot domain argv entries
+  ansible.builtin.set_fact:
+    certbot_domain_argv: "{{ certbot_domain_argv + ['-d', item] }}"
+  loop: "{{ certbot_domains }}"
+  when: certbot_enabled | bool
+  changed_when: false
+
+- name: Certbot | Build optional certbot argv
+  ansible.builtin.set_fact:
+    certbot_optional_argv: >-
+      {{
+        []
+        + (['--agree-tos'] if certbot_agree_tos else [])
+        + (['--no-eff-email'] if certbot_no_eff_email else [])
+        + (['--test-cert'] if certbot_staging else [])
+        + (['--force-renewal'] if certbot_force_renewal else [])
+      }}
+  when: certbot_enabled | bool
+  changed_when: false
+
+- name: Certbot | Check whether certificate already exists
+  ansible.builtin.stat:
+    path: "/etc/letsencrypt/live/{{ certbot_primary_domain }}/fullchain.pem"
+  register: certbot_existing_certificate
+  when: certbot_enabled | bool
+
+- name: Certbot | Read current certificate SANs when certificate exists
+  ansible.builtin.command:
+    argv:
+      - openssl
+      - x509
+      - -in
+      - "/etc/letsencrypt/live/{{ certbot_primary_domain }}/fullchain.pem"
+      - -noout
+      - -ext
+      - subjectAltName
+  register: certbot_current_san
+  changed_when: false
+  check_mode: false
+  when:
+    - certbot_enabled | bool
+    - certbot_existing_certificate.stat.exists
+
+- name: Certbot | Derive current certificate domains
+  ansible.builtin.set_fact:
+    certbot_current_domains: >-
+      {{
+        (certbot_current_san.stdout | default(''))
+        | regex_findall('DNS:([^,\\s]+)')
+        | sort
+      }}
+    certbot_desired_domains: "{{ certbot_domains | sort }}"
+  when:
+    - certbot_enabled | bool
+    - certbot_existing_certificate.stat.exists
+
+- name: Certbot | Determine whether certificate domains changed
+  ansible.builtin.set_fact:
+    certbot_domains_changed: >-
+      {{
+        certbot_existing_certificate.stat.exists
+        and (certbot_current_domains | default([])) != certbot_desired_domains
+      }}
+  when:
+    - certbot_enabled | bool
+    - certbot_existing_certificate.stat.exists
+
+- name: Certbot | Update existing certificate when domain set changed
+  ansible.builtin.command:
+    argv: >-
+      {{
+        [
+          'certbot',
+          'certonly',
+          '--webroot',
+          '-w', certbot_webroot_path,
+          '--cert-name', certbot_primary_domain,
+          '--renew-with-new-domains',
+          '--non-interactive',
+          '--agree-tos',
+          '--email', certbot_email
+        ]
+        + certbot_domain_argv
+        + certbot_optional_argv
+      }}
+  register: certbot_update_result
+  changed_when: certbot_update_result.rc == 0
+  when:
+    - certbot_enabled | bool
+    - certbot_existing_certificate.stat.exists
+    - certbot_domains_changed | bool
+
+- name: Certbot | Obtain initial certificate with certbot webroot
+  ansible.builtin.command:
+    argv: >-
+      {{
+        [
+          'certbot',
+          'certonly',
+          '--webroot',
+          '-w', certbot_webroot_path,
+          '--email', certbot_email,
+          '--non-interactive'
+        ]
+        + certbot_optional_argv
+        + certbot_domain_argv
+      }}
+  args:
+    creates: "/etc/letsencrypt/live/{{ certbot_primary_domain }}/fullchain.pem"
+  register: certbot_issue_result
+  when:
+    - certbot_enabled | bool
+    - not certbot_existing_certificate.stat.exists
+    - not ansible_check_mode
+  changed_when: true
+
+- name: Certbot | Report current certificate presence
+  ansible.builtin.debug:
+    msg: >-
+      certbot certificate for {{ certbot_primary_domain }}
+      exists={{ certbot_existing_certificate.stat.exists | default(false) }}
+  when: certbot_enabled | bool
+  changed_when: false

@@ -1,0 +1,92 @@
+---
+services:
+  {{ monitoring_prometheus_container_name }}:
+    image: {{ monitoring_prometheus_image }}
+    container_name: {{ monitoring_prometheus_container_name }}
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=${PROMETHEUS_RETENTION_TIME}
+      - --storage.tsdb.retention.size=${PROMETHEUS_RETENTION_SIZE}
+    extra_hosts:
+      - "{{ monitoring_host_gateway_alias }}:host-gateway"
+    volumes:
+      - {{ monitoring_prometheus_dir }}/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - {{ monitoring_prometheus_rules_dir }}:/etc/prometheus/rules:ro
+      - prometheus-data:/prometheus
+    networks:
+      - {{ monitoring_docker_network_name }}
+
+  {{ monitoring_blackbox_exporter_container_name }}:
+    image: {{ monitoring_blackbox_exporter_image }}
+    container_name: {{ monitoring_blackbox_exporter_container_name }}
+    restart: unless-stopped
+    networks:
+      - {{ monitoring_docker_network_name }}
+
+  {{ monitoring_grafana_container_name }}:
+    image: {{ monitoring_grafana_image }}
+    container_name: {{ monitoring_grafana_container_name }}
+    restart: unless-stopped
+    env_file:
+      - {{ monitoring_env_file }}
+    ports:
+      - "{{ monitoring_grafana_bind_host }}:{{ monitoring_grafana_port }}:3000"
+    volumes:
+      - {{ monitoring_grafana_dir }}/grafana.ini:/etc/grafana/grafana.ini:ro
+      - {{ monitoring_grafana_datasources_dir }}:/etc/grafana/provisioning/datasources:ro
+      - {{ monitoring_grafana_dashboards_provisioning_dir }}:/etc/grafana/provisioning/dashboards:ro
+      - {{ monitoring_grafana_alerting_provisioning_dir }}:/etc/grafana/provisioning/alerting:ro
+      - {{ monitoring_grafana_dashboards_dir }}:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    networks:
+      - {{ monitoring_docker_network_name }}
+
+  {{ monitoring_node_exporter_container_name }}:
+    image: {{ monitoring_node_exporter_image }}
+    container_name: {{ monitoring_node_exporter_container_name }}
+    restart: unless-stopped
+    network_mode: host
+    pid: host
+    command:
+      - --path.rootfs=/host
+    volumes:
+      - /:/host:ro,rslave
+
+  {{ monitoring_cadvisor_container_name }}:
+    image: {{ monitoring_cadvisor_image }}
+    container_name: {{ monitoring_cadvisor_container_name }}
+    restart: unless-stopped
+    privileged: true
+    devices:
+      - /dev/kmsg
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:rw
+      - /sys:/sys:ro
+      - /var/lib/docker:/var/lib/docker:ro
+      - /dev/disk:/dev/disk:ro
+    networks:
+      - {{ monitoring_docker_network_name }}
+
+  {{ monitoring_nginx_exporter_container_name }}:
+    image: {{ monitoring_nginx_exporter_image }}
+    container_name: {{ monitoring_nginx_exporter_container_name }}
+    restart: unless-stopped
+    network_mode: host
+    command:
+      - --nginx.scrape-uri=http://127.0.0.1:8081/nginx_status
+
+networks:
+  {{ monitoring_docker_network_name }}:
+    name: {{ monitoring_docker_network_name }}
+    driver: bridge
+    ipam:
+      config:
+        - subnet: {{ monitoring_docker_network_subnet }}
+          gateway: {{ monitoring_docker_network_gateway }}
+
+volumes:
+  prometheus-data:
+  grafana-data:

@@ -1,0 +1,19 @@
+nginx_site_name: example
+
+nginx_server_names:
+  - example.com
+
+nginx_backend_host: 127.0.0.1
+nginx_backend_port: 4000
+
+nginx_tls_enabled: true
+nginx_http3: false
+nginx_alt_svc: 'h3=":443"; ma=86400'
+
+nginx_ssl_certificate: /etc/letsencrypt/live/example/fullchain.pem
+nginx_ssl_certificate_key: /etc/letsencrypt/live/example/privkey.pem
+nginx_ssl_options_include: /etc/letsencrypt/options-ssl-nginx.conf
+nginx_ssl_dhparam: /etc/letsencrypt/ssl-dhparams.pem
+
+nginx_disable_default_site: false
+certbot_webroot_path: /var/www/certbot

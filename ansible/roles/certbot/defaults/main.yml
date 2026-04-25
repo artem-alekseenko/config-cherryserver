@@ -1,0 +1,14 @@
+---
+certbot_enabled: false
+
+certbot_packages:
+  - certbot
+
+certbot_email: ""
+certbot_domains: []
+certbot_webroot_path: /var/www/certbot
+
+certbot_agree_tos: true
+certbot_no_eff_email: true
+certbot_force_renewal: false
+certbot_staging: false

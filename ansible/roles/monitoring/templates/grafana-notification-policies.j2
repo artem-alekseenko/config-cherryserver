@@ -1,0 +1,12 @@
+apiVersion: 1
+
+policies:
+  - orgId: 1
+    receiver: {{ monitoring_alerting_contact_point_name }}
+    group_by:
+{% for item in monitoring_alerting_group_by %}
+      - {{ item }}
+{% endfor %}
+    group_wait: {{ monitoring_alerting_group_wait }}
+    group_interval: {{ monitoring_alerting_group_interval }}
+    repeat_interval: {{ monitoring_alerting_repeat_interval }}

@@ -1,0 +1,25 @@
+- name: Ensure letsencrypt base directory exists
+  ansible.builtin.file:
+    path: /etc/letsencrypt
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install shared nginx TLS options file
+  ansible.builtin.copy:
+    src: options-ssl-nginx.conf
+    dest: /etc/letsencrypt/options-ssl-nginx.conf
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Check whether shared DH params file exists
+  ansible.builtin.stat:
+    path: /etc/letsencrypt/ssl-dhparams.pem
+  register: certbot_ssl_dhparams_stat
+
+- name: Generate shared DH params file
+  ansible.builtin.command:
+    cmd: openssl dhparam -out /etc/letsencrypt/ssl-dhparams.pem 2048
+  when: not certbot_ssl_dhparams_stat.stat.exists

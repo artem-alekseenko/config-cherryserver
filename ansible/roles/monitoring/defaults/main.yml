@@ -1,0 +1,94 @@
+---
+monitoring_enabled: true
+
+monitoring_root_dir: /srv/monitoring
+
+monitoring_env_dir: "{{ monitoring_root_dir }}/env"
+
+monitoring_prometheus_dir: "{{ monitoring_root_dir }}/prometheus"
+monitoring_prometheus_rules_dir: "{{ monitoring_prometheus_dir }}/rules"
+
+monitoring_grafana_dir: "{{ monitoring_root_dir }}/grafana"
+monitoring_grafana_provisioning_dir: "{{ monitoring_grafana_dir }}/provisioning"
+monitoring_grafana_datasources_dir: "{{ monitoring_grafana_provisioning_dir }}/datasources"
+monitoring_grafana_dashboards_provisioning_dir: "{{ monitoring_grafana_provisioning_dir }}/dashboards"
+monitoring_grafana_alerting_provisioning_dir: "{{ monitoring_grafana_provisioning_dir }}/alerting"
+monitoring_grafana_dashboards_dir: "{{ monitoring_grafana_dir }}/dashboards"
+
+monitoring_compose_file: "{{ monitoring_root_dir }}/compose.monitoring.yml"
+monitoring_env_file: "{{ monitoring_env_dir }}/monitoring.env"
+
+monitoring_domain: grafana.victoryoverfat.help
+
+monitoring_grafana_bind_host: 127.0.0.1
+monitoring_grafana_port: 3000
+
+monitoring_prometheus_port: 9090
+monitoring_blackbox_exporter_port: 9115
+monitoring_nginx_exporter_port: 9113
+monitoring_node_exporter_port: 9100
+monitoring_cadvisor_port: 8080
+
+monitoring_nginx_stub_status_listen_host: 127.0.0.1
+monitoring_nginx_stub_status_listen_port: 8081
+monitoring_nginx_stub_status_path: /nginx_status
+
+monitoring_prometheus_retention_time: 15d
+monitoring_prometheus_retention_size: 5GB
+
+monitoring_basic_auth_username: admin
+monitoring_basic_auth_htpasswd_file: /etc/nginx/.htpasswd-grafana
+
+monitoring_docker_network_name: monitoring
+
+monitoring_docker_network_subnet: 172.19.0.0/16
+monitoring_docker_network_gateway: 172.19.0.1
+
+monitoring_grafana_container_name: grafana
+monitoring_prometheus_container_name: prometheus
+monitoring_blackbox_exporter_container_name: blackbox-exporter
+monitoring_nginx_exporter_container_name: nginx-exporter
+monitoring_node_exporter_container_name: node-exporter
+monitoring_cadvisor_container_name: cadvisor
+
+monitoring_public_base_url: https://victoryoverfat.help
+monitoring_public_home_url: "{{ monitoring_public_base_url }}/"
+monitoring_public_healthcheck_url: "{{ monitoring_public_base_url }}/healthz"
+
+monitoring_prometheus_scrape_interval: 15s
+monitoring_prometheus_evaluation_interval: 15s
+
+monitoring_prometheus_image: prom/prometheus:v3.10.0
+monitoring_blackbox_exporter_image: quay.io/prometheus/blackbox-exporter:v0.28.0
+monitoring_grafana_image: grafana/grafana:12.4.2
+monitoring_node_exporter_image: prom/node-exporter:v1.10.2
+monitoring_nginx_exporter_image: nginx/nginx-prometheus-exporter:1.5.1
+monitoring_cadvisor_image: ghcr.io/google/cadvisor:0.56.2
+
+monitoring_host_gateway_alias: host.docker.internal
+monitoring_nginx_stub_status_url_for_containers: "http://{{ monitoring_host_gateway_alias }}:{{ monitoring_nginx_stub_status_listen_port }}{{ monitoring_nginx_stub_status_path }}"
+
+monitoring_grafana_alerting_enabled: true
+
+monitoring_alerting_contact_point_name: telegram-production
+monitoring_alerting_folder_name: VOF Alerts
+monitoring_alerting_rule_group_name: vof-production
+
+monitoring_alerting_group_by:
+  - alertname
+  - severity
+  - grafana_folder
+
+monitoring_alerting_group_wait: 30s
+monitoring_alerting_group_interval: 5m
+monitoring_alerting_repeat_interval: 4h
+
+monitoring_alert_tls_warning_days: 21
+monitoring_alert_tls_critical_days: 7
+monitoring_alert_rootfs_warning_ratio: 0.80
+monitoring_alert_rootfs_critical_ratio: 0.90
+
+monitoring_alert_probe_down_for: 2m
+monitoring_alert_target_down_for: 2m
+monitoring_alert_disk_for: 15m
+monitoring_alert_tls_for: 15m

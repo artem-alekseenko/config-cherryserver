@@ -1,0 +1,40 @@
+- name: Ensure managed users exist
+  ansible.builtin.user:
+    name: "{{ item.name }}"
+    comment: "{{ item.comment | default(omit) }}"
+    shell: "{{ item.shell | default('/bin/bash') }}"
+    create_home: "{{ item.create_home | default(true) }}"
+    groups: "{{ item.groups | default(omit) }}"
+    append: "{{ item.append_groups | default(true) }}"
+    state: present
+  loop: "{{ managed_users }}"
+
+- name: Ensure .ssh directory exists for managed users
+  ansible.builtin.file:
+    path: "/home/{{ item.name }}/.ssh"
+    state: directory
+    owner: "{{ item.name }}"
+    group: "{{ item.name }}"
+    mode: "0700"
+  loop: "{{ managed_users }}"
+
+- name: Ensure authorized_keys contains managed public keys
+  ansible.builtin.lineinfile:
+    path: "/home/{{ item.0.name }}/.ssh/authorized_keys"
+    line: "{{ item.1 }}"
+    create: true
+    owner: "{{ item.0.name }}"
+    group: "{{ item.0.name }}"
+    mode: "0600"
+    state: present
+  loop: "{{ managed_users | subelements('authorized_keys', skip_missing=True) }}"
+
+- name: Ensure passwordless sudo drop-in exists where requested
+  ansible.builtin.copy:
+    dest: "/etc/sudoers.d/90-{{ item.name }}"
+    content: "{{ item.name }} ALL=(ALL:ALL) NOPASSWD:ALL\n"
+    owner: root
+    group: root
+    mode: "0440"
+    validate: "/usr/sbin/visudo -cf %s"
+  loop: "{{ managed_users | selectattr('sudo_nopasswd', 'defined') | selectattr('sudo_nopasswd') | list }}"

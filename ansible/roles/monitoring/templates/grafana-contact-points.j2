@@ -1,0 +1,14 @@
+apiVersion: 1
+
+contactPoints:
+  - orgId: 1
+    name: {{ monitoring_alerting_contact_point_name }}
+    receivers:
+      - uid: telegram_production
+        type: telegram
+        disableResolveMessage: false
+        settings:
+          bottoken: {{ vault_monitoring_telegram_bot_token | tojson }}
+          chatid: {{ vault_monitoring_telegram_chat_id | tojson }}
+          message: |
+            {% raw %}{{ template "default.message" . }}{% endraw %}

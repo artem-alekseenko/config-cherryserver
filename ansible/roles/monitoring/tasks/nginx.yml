@@ -1,0 +1,35 @@
+---
+- name: Monitoring | Render Nginx local stub_status config
+  ansible.builtin.template:
+    src: nginx-stub-status-local.conf.j2
+    dest: /etc/nginx/conf.d/nginx_stub_status_local.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: reload nginx
+
+- name: Monitoring | Render Nginx Grafana site config
+  ansible.builtin.template:
+    src: nginx-grafana-site.conf.j2
+    dest: "/etc/nginx/sites-available/{{ monitoring_domain }}.conf"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: reload nginx
+
+- name: Monitoring | Skip enabling Nginx Grafana site in check mode
+  ansible.builtin.debug:
+    msg: >-
+      Check mode: enabling Grafana nginx site skipped because the rendered
+      site file is not physically created on disk during dry-run.
+  when: ansible_check_mode
+
+- name: Monitoring | Enable Nginx Grafana site
+  ansible.builtin.file:
+    src: "/etc/nginx/sites-available/{{ monitoring_domain }}.conf"
+    dest: "/etc/nginx/sites-enabled/{{ monitoring_domain }}.conf"
+    state: link
+    owner: root
+    group: root
+  when: not ansible_check_mode
+  notify: reload nginx

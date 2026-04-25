@@ -1,0 +1,6 @@
+---
+- name: Bootstrap web VPS from zero
+  import_playbook: bootstrap.yml
+
+- name: Configure web VPS
+  import_playbook: site.yml

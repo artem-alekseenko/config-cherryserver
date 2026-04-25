@@ -1,0 +1,51 @@
+---
+- name: Install Docker repository prerequisite packages
+  ansible.builtin.apt:
+    name: "{{ docker_repo_prerequisite_packages }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+  when: docker_repo_enabled | bool
+
+- name: Ensure Docker apt repository is configured
+  ansible.builtin.deb822_repository:
+    name: "{{ docker_repo_name }}"
+    types: "{{ docker_repo_types }}"
+    uris: "{{ docker_repo_uris }}"
+    suites:
+      - "{{ ansible_distribution_release }}"
+    components: "{{ docker_repo_components }}"
+    architectures: "{{ docker_repo_architectures }}"
+    signed_by: "{{ docker_repo_signed_by }}"
+    state: present
+  register: docker_repo_definition
+  when: docker_repo_enabled | bool
+
+- name: Refresh apt cache after Docker repo changes
+  ansible.builtin.apt:
+    update_cache: true
+  when:
+    - docker_repo_enabled | bool
+    - docker_repo_definition is changed
+
+- name: Install Docker packages
+  ansible.builtin.apt:
+    name: "{{ docker_packages }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Ensure Docker service is enabled and started
+  ansible.builtin.service:
+    name: "{{ docker_service_name }}"
+    enabled: true
+    state: started
+
+- name: Ensure selected users are in docker group
+  ansible.builtin.user:
+    name: "{{ item }}"
+    groups: docker
+    append: true
+    state: present
+  loop: "{{ docker_users }}"
+  when: docker_manage_users | bool

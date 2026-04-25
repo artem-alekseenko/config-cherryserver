@@ -1,0 +1,15 @@
+---
+- name: Configure web VPS
+  hosts: web
+  become: true
+  gather_facts: true
+
+  roles:
+    - role: users
+    - role: common
+    - role: docker
+    - role: app_dirs
+    - role: ufw
+    - role: nginx
+    - role: certbot
+    - role: monitoring

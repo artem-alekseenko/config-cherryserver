@@ -1,0 +1,107 @@
+name: Ansible lint
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "ansible/**"
+      - "ansible.cfg"
+      - ".ansible-lint"
+      - ".github/workflows/ansible-lint.yml"
+      - ".gitattributes"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ansible-lint-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Run ansible-lint
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+
+    env:
+      ANSIBLE_CONFIG: ansible.cfg
+      PY_COLORS: "1"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install lint dependencies
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          python -m pip install --upgrade pip
+          pip install "ansible>=11,<12" "ansible-lint"
+
+          if [[ -f ansible/collections/requirements.yml ]]; then
+            ansible-galaxy collection install \
+              -r ansible/collections/requirements.yml \
+              -p ansible/collections
+          fi
+
+      - name: Validate required secrets
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          test -n "${{ secrets.ANSIBLE_VAULT_PASSWORD }}"
+
+      - name: Prepare Vault password file
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          install -m 700 -d ~/.config/ansible
+          printf '%s' "${{ secrets.ANSIBLE_VAULT_PASSWORD }}" > ~/.config/ansible/vof-01-server-config.vault_pass
+          chmod 600 ~/.config/ansible/vof-01-server-config.vault_pass
+
+      - name: Run ansible-lint
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          set +e
+          ansible-lint | tee ansible-lint.log
+          lint_rc=${PIPESTATUS[0]}
+          set -e
+
+          exit "$lint_rc"
+
+      - name: Write success summary
+        if: success()
+        shell: bash
+        run: |
+          {
+            echo "## Ansible lint"
+            echo ""
+            echo "- Result: success"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Write failure summary
+        if: failure()
+        shell: bash
+        run: |
+          {
+            echo "## Ansible lint"
+            echo ""
+            echo "- Result: failure"
+            echo "- Note: inspect the uploaded \`ansible-lint-log\` artifact"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload lint log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ansible-lint-log
+          path: ansible-lint.log

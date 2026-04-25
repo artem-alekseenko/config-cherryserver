@@ -1,0 +1,19 @@
+---
+- name: Monitoring | Create monitoring directories
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "{{ item.mode | default('0755') }}"
+  loop:
+    - path: "{{ monitoring_root_dir }}"
+    - path: "{{ monitoring_env_dir }}"
+    - path: "{{ monitoring_prometheus_dir }}"
+    - path: "{{ monitoring_prometheus_rules_dir }}"
+    - path: "{{ monitoring_grafana_dir }}"
+    - path: "{{ monitoring_grafana_provisioning_dir }}"
+    - path: "{{ monitoring_grafana_datasources_dir }}"
+    - path: "{{ monitoring_grafana_dashboards_provisioning_dir }}"
+    - path: "{{ monitoring_grafana_alerting_provisioning_dir }}"
+    - path: "{{ monitoring_grafana_dashboards_dir }}"

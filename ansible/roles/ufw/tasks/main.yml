@@ -1,0 +1,35 @@
+---
+- name: Ensure UFW logging level is configured
+  community.general.ufw:
+    logging: "{{ ufw_logging }}"
+
+- name: Ensure UFW default incoming policy is configured
+  community.general.ufw:
+    direction: incoming
+    policy: "{{ ufw_default_incoming_policy }}"
+
+- name: Ensure UFW default outgoing policy is configured
+  community.general.ufw:
+    direction: outgoing
+    policy: "{{ ufw_default_outgoing_policy }}"
+
+- name: Ensure UFW default routed policy is configured
+  community.general.ufw:
+    direction: routed
+    policy: "{{ ufw_default_routed_policy }}"
+
+- name: Ensure UFW allow rules are present
+  community.general.ufw:
+    rule: "{{ item.rule }}"
+    name: "{{ item.name | default(omit) }}"
+    port: "{{ item.port | default(omit) }}"
+    proto: "{{ item.proto | default(omit) }}"
+    from_ip: "{{ item.from_ip | default(omit) }}"
+    to_ip: "{{ item.to_ip | default(omit) }}"
+    comment: "{{ item.comment | default(omit) }}"
+  loop: "{{ ufw_rules }}"
+
+- name: Ensure UFW is enabled when requested
+  community.general.ufw:
+    state: enabled
+  when: ufw_enabled | bool

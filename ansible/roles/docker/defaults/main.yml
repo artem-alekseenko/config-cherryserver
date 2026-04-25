@@ -1,0 +1,28 @@
+---
+docker_packages:
+  - containerd.io
+  - docker-ce
+  - docker-ce-cli
+  - docker-buildx-plugin
+  - docker-compose-plugin
+
+docker_service_name: docker
+docker_manage_users: false
+docker_users: []
+
+docker_repo_enabled: false
+docker_repo_name: docker
+docker_repo_types:
+  - deb
+docker_repo_uris:
+  - https://download.docker.com/linux/ubuntu
+docker_repo_components:
+  - stable
+docker_repo_signed_by: https://download.docker.com/linux/ubuntu/gpg
+docker_repo_architectures:
+  - amd64
+
+docker_repo_prerequisite_packages:
+  - ca-certificates
+  - curl
+  - python3-debian

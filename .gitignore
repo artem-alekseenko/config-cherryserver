@@ -1,0 +1,8 @@
+vof-01-server-config/.idea/
+
+.venv/
+__pycache__/
+*.retry
+.env
+.env.example
+!.env.example

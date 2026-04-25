@@ -1,0 +1,64 @@
+---
+- name: Monitoring | Render Grafana main configuration
+  ansible.builtin.template:
+    src: grafana.ini.j2
+    dest: "{{ monitoring_grafana_dir }}/grafana.ini"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Monitoring | Render Grafana Prometheus datasource provisioning
+  ansible.builtin.template:
+    src: grafana-datasource-prometheus.yml.j2
+    dest: "{{ monitoring_grafana_datasources_dir }}/prometheus.yml"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Monitoring | Render Grafana dashboards provisioning
+  ansible.builtin.template:
+    src: grafana-dashboards.yml.j2
+    dest: "{{ monitoring_grafana_dashboards_provisioning_dir }}/dashboards.yml"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Monitoring | Copy Grafana dashboard JSON files
+  ansible.builtin.copy:
+    src: "dashboards/{{ item }}"
+    dest: "{{ monitoring_grafana_dashboards_dir }}/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - server-overview.json
+    - containers-overview.json
+    - external-uptime.json
+
+- name: Monitoring | Render Grafana alerting contact points provisioning
+  ansible.builtin.template:
+    src: grafana-contact-points.j2
+    dest: "{{ monitoring_grafana_alerting_provisioning_dir }}/contact-points.yml"
+    owner: root
+    group: root
+    mode: "0644"
+  when: monitoring_grafana_alerting_enabled | bool
+  no_log: true
+
+- name: Monitoring | Render Grafana alerting notification policies provisioning
+  ansible.builtin.template:
+    src: grafana-notification-policies.j2
+    dest: "{{ monitoring_grafana_alerting_provisioning_dir }}/notification-policies.yml"
+    owner: root
+    group: root
+    mode: "0644"
+  when: monitoring_grafana_alerting_enabled | bool
+
+- name: Monitoring | Render Grafana alerting rules provisioning
+  ansible.builtin.template:
+    src: grafana-alert-rules.j2
+    dest: "{{ monitoring_grafana_alerting_provisioning_dir }}/alert-rules.yml"
+    owner: root
+    group: root
+    mode: "0644"
+  when: monitoring_grafana_alerting_enabled | bool

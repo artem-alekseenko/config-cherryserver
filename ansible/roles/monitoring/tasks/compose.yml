@@ -1,0 +1,57 @@
+---
+- name: Monitoring | Render monitoring Docker Compose file
+  ansible.builtin.template:
+    src: compose.monitoring.yml.j2
+    dest: "{{ monitoring_compose_file }}"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Monitoring | Skip monitoring Docker Compose validation in check mode
+  ansible.builtin.debug:
+    msg: >-
+      Check mode: monitoring Docker Compose validation skipped because
+      compose and env files are not physically written on the remote host
+      during dry-run.
+  when: ansible_check_mode
+
+- name: Monitoring | Validate monitoring Docker Compose file
+  ansible.builtin.command:
+    argv:
+      - docker
+      - compose
+      - --file
+      - "{{ monitoring_compose_file }}"
+      - --env-file
+      - "{{ monitoring_env_file }}"
+      - config
+      - --quiet
+  changed_when: false
+  when: not ansible_check_mode
+
+- name: Monitoring | Skip monitoring stack apply in check mode
+  ansible.builtin.debug:
+    msg: >-
+      Check mode: monitoring Docker Compose apply skipped.
+      Compose file and env file were rendered and validated only.
+  when: ansible_check_mode
+
+- name: Monitoring | Start monitoring Docker Compose stack
+  ansible.builtin.command:
+    argv:
+      - docker
+      - compose
+      - --file
+      - "{{ monitoring_compose_file }}"
+      - --env-file
+      - "{{ monitoring_env_file }}"
+      - up
+      - --detach
+  register: monitoring_compose_up
+  changed_when: >
+    (
+      (monitoring_compose_up.stdout | default(''))
+      ~ '\n'
+      ~ (monitoring_compose_up.stderr | default(''))
+    ) is search('(^|\\s)(Created|Recreated|Started|Restarted)(\\s|$)')
+  when: not ansible_check_mode

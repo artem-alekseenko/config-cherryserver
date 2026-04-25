@@ -1,0 +1,117 @@
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: {{ monitoring_alerting_rule_group_name }}
+    folder: {{ monitoring_alerting_folder_name }}
+    interval: 10s
+    rules:
+      - uid: vof_homepage_down
+        title: HomepageDown
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: prometheus
+            model:
+              editorMode: code
+              expr: max(probe_success{job="blackbox_http_2xx",instance=~"https://(www\\.)?victoryoverfat\\.help/?$"})
+              instant: true
+              intervalMs: 1000
+              legendFormat: __auto
+              maxDataPoints: 43200
+              range: false
+              refId: A
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params:
+                      - 1
+                    type: lt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - B
+                  reducer:
+                    params: []
+                    type: last
+                  type: query
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: A
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: B
+              type: threshold
+        noDataState: Alerting
+        execErrState: Alerting
+        for: {{ monitoring_alert_probe_down_for }}
+        annotations:
+          summary: Homepage probe is down
+          description: Public homepage probe has been failing for more than {{ monitoring_alert_probe_down_for }}.
+        labels:
+          severity: critical
+          component: external
+          target: homepage
+        isPaused: false
+
+      - uid: vof_healthz_down
+        title: HealthzDown
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: prometheus
+            model:
+              editorMode: code
+              expr: max(probe_success{job="blackbox_http_2xx",instance=~"https://(www\\.)?victoryoverfat\\.help/healthz/?$"})
+              instant: true
+              intervalMs: 1000
+              legendFormat: __auto
+              maxDataPoints: 43200
+              range: false
+              refId: A
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params:
+                      - 1
+                    type: lt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - B
+                  reducer:
+                    params: []
+                    type: last
+                  type: query
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: A
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: B
+              type: threshold
+        noDataState: Alerting
+        execErrState: Alerting
+        for: {{ monitoring_alert_probe_down_for }}
+        annotations:
+          summary: Healthz probe is down
+          description: /healthz probe has been failing for more than {{ monitoring_alert_probe_down_for }}.
+        labels:
+          severity: critical
+          component: external
+          target: healthz
+        isPaused: false

@@ -1,0 +1,9 @@
+---
+ufw_enabled: false
+ufw_logging: "off"
+
+ufw_default_incoming_policy: deny
+ufw_default_outgoing_policy: allow
+ufw_default_routed_policy: deny
+
+ufw_rules: []

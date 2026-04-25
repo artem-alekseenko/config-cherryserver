@@ -1,0 +1,22 @@
+---
+- name: Bootstrap web VPS from zero
+  hosts: web
+  become: true
+  gather_facts: true
+
+  vars:
+    docker_repo_enabled: true
+
+    nginx_tls_enabled: false
+    nginx_http3: false
+    nginx_alt_svc: ""
+    nginx_disable_default_site: false
+
+  roles:
+    - role: users
+    - role: common
+    - role: docker
+    - role: app_dirs
+    - role: ufw
+    - role: nginx
+    - role: certbot

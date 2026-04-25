@@ -1,0 +1,46 @@
+global:
+  scrape_interval: {{ monitoring_prometheus_scrape_interval }}
+  evaluation_interval: {{ monitoring_prometheus_evaluation_interval }}
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets:
+          - "{{ monitoring_prometheus_container_name }}:{{ monitoring_prometheus_port }}"
+
+  - job_name: node_exporter
+    static_configs:
+      - targets:
+          - "{{ monitoring_host_gateway_alias }}:{{ monitoring_node_exporter_port }}"
+
+  - job_name: cadvisor
+    static_configs:
+      - targets:
+          - "{{ monitoring_cadvisor_container_name }}:{{ monitoring_cadvisor_port }}"
+
+  - job_name: nginx_exporter
+    static_configs:
+      - targets:
+          - "{{ monitoring_host_gateway_alias }}:{{ monitoring_nginx_exporter_port }}"
+
+  - job_name: blackbox_exporter
+    static_configs:
+      - targets:
+          - "{{ monitoring_blackbox_exporter_container_name }}:{{ monitoring_blackbox_exporter_port }}"
+
+  - job_name: blackbox_http_2xx
+    metrics_path: /probe
+    params:
+      module:
+        - http_2xx
+    static_configs:
+      - targets:
+          - "{{ monitoring_public_home_url }}"
+          - "{{ monitoring_public_healthcheck_url }}"
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: "{{ monitoring_blackbox_exporter_container_name }}:{{ monitoring_blackbox_exporter_port }}"

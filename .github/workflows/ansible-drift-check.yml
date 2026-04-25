@@ -1,0 +1,151 @@
+name: Ansible drift check
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 6 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ansible-drift-check
+  cancel-in-progress: false
+
+jobs:
+  drift-check:
+    name: Run Ansible site.yml in check mode
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+
+    env:
+      ANSIBLE_CONFIG: ansible.cfg
+      PY_COLORS: "1"
+      ANSIBLE_FORCE_COLOR: "1"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Ansible
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          python -m pip install --upgrade pip
+          pip install "ansible>=11,<12"
+
+          if [[ -f ansible/collections/requirements.yml ]]; then
+            ansible-galaxy collection install \
+              -r ansible/collections/requirements.yml \
+              -p ansible/collections
+          fi
+
+      - name: Validate required secrets
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          test -n "${{ secrets.ANSIBLE_VAULT_PASSWORD }}"
+          test -n "${{ secrets.ANSIBLE_ADMIN_SSH_KEY }}"
+          test -n "${{ secrets.VPS_HOST }}"
+          test -n "${{ secrets.VPS_KNOWN_HOSTS }}"
+
+      - name: Prepare Vault password file
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          install -m 700 -d ~/.config/ansible
+          printf '%s' "${{ secrets.ANSIBLE_VAULT_PASSWORD }}" > ~/.config/ansible/vof-01-server-config.vault_pass
+          chmod 600 ~/.config/ansible/vof-01-server-config.vault_pass
+
+      - name: Prepare SSH
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          install -m 700 -d ~/.ssh
+
+          printf '%s\n' "${{ secrets.ANSIBLE_ADMIN_SSH_KEY }}" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+
+          printf '%s\n' "${{ secrets.VPS_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+          chmod 644 ~/.ssh/known_hosts
+
+          cat > ~/.ssh/config <<EOF
+          Host ansible-admin
+            HostName ${{ secrets.VPS_HOST }}
+            User ansible-admin
+            IdentityFile ~/.ssh/id_ed25519
+            IdentitiesOnly yes
+            StrictHostKeyChecking yes
+          EOF
+
+          chmod 600 ~/.ssh/config
+
+      - name: Sanity-check Ansible connectivity
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          ansible vof_prod_01_vps -m ping
+
+      - name: Run drift check
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          set +e
+          ansible-playbook ansible/playbooks/site.yml \
+            --check \
+            --diff \
+            --limit vof_prod_01_vps | tee ansible-drift.log
+          playbook_rc=${PIPESTATUS[0]}
+          set -e
+
+          if [[ $playbook_rc -ne 0 ]]; then
+            exit "$playbook_rc"
+          fi
+
+          if grep -Eq 'changed=[1-9]' ansible-drift.log; then
+            echo "Configuration drift detected."
+            exit 2
+          fi
+
+      - name: Write success summary
+        if: success()
+        shell: bash
+        run: |
+          {
+            echo "## Ansible drift check"
+            echo ""
+            echo "- Result: success"
+            echo "- Playbook: \`ansible/playbooks/site.yml --check --diff\`"
+            echo "- Host: \`vof_prod_01_vps\`"
+            echo "- Drift: not detected"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Write failure summary
+        if: failure()
+        shell: bash
+        run: |
+          {
+            echo "## Ansible drift check"
+            echo ""
+            echo "- Result: failure"
+            echo "- Playbook: \`ansible/playbooks/site.yml --check --diff\`"
+            echo "- Host: \`vof_prod_01_vps\`"
+            echo "- Note: inspect the uploaded \`ansible-drift-log\` artifact"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload drift log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ansible-drift-log
+          path: ansible-drift.log
