@@ -1,8 +1,8 @@
-nginx_site_name: victoryoverfat.help
+nginx_site_name: last.international
 
 nginx_server_names:
-  - victoryoverfat.help
-  - www.victoryoverfat.help
+  - last.international
+  - www.last.international
 
 nginx_backend_host: 127.0.0.1
 nginx_backend_port: 4000
@@ -11,21 +11,20 @@ nginx_tls_enabled: true
 nginx_http3: true
 nginx_alt_svc: 'h3=":443"; ma=86400'
 
-nginx_ssl_certificate: /etc/letsencrypt/live/victoryoverfat.help/fullchain.pem
-nginx_ssl_certificate_key: /etc/letsencrypt/live/victoryoverfat.help/privkey.pem
+nginx_ssl_certificate: /etc/letsencrypt/live/last.international/fullchain.pem
+nginx_ssl_certificate_key: /etc/letsencrypt/live/last.international/privkey.pem
 nginx_ssl_options_include: /etc/letsencrypt/options-ssl-nginx.conf
 nginx_ssl_dhparam: /etc/letsencrypt/ssl-dhparams.pem
 
-nginx_disable_default_site: false
+nginx_disable_default_site: true
 
 common_packages:
   - curl
-  - git
   - ca-certificates
   - acl
 
 managed_users:
-  - name: ansible-admin
+  - name: ansible-admin_cherryserver
     comment: Ansible automation user
     groups:
       - sudo
@@ -35,10 +34,10 @@ managed_users:
     create_home: true
     sudo_nopasswd: true
     authorized_keys:
-      - 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPw4r1prj47jI3MrjxyxqR7k65mOK+qRtG+OeVPle/gU ansible-admin@server'
+      - 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIH3GEzcyUwXI0Oay6xtnVc7LPYq9gZXb3KfagfLQa/3f ansible-admin@cherryserver'
 
-  - name: deploy-vof
-    comment: Application deploy user
+  - name: github-actions-user
+    comment: Application deploy user (by GitHub Actions)
     groups:
       - users
     append_groups: true
@@ -46,7 +45,7 @@ managed_users:
     create_home: true
     sudo_nopasswd: false
     authorized_keys:
-      - 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOwfykJm1NCEAqQFYvcaBW5lZ7TyxH1H0bZwlvSM8iWb gihtub-deploy-vof'
+      - 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIubLKjQ765JLKmvh6GS4iidh7sQJ88j/J5vHkGz7dZK github-action@cherryserver'
 
 docker_packages:
   - containerd.io
@@ -58,17 +57,17 @@ docker_packages:
 docker_service_name: docker
 docker_manage_users: true
 docker_users:
-  - deploy-vof
+  - github-actions-user
 
 app_directories:
   - path: /srv/apps
-    owner: deploy-vof
-    group: deploy-vof
+    owner: github-actions-user
+    group: github-actions-user
     mode: "0755"
 
-  - path: /srv/apps/vof
-    owner: deploy-vof
-    group: deploy-vof
+  - path: /srv/apps/space
+    owner: github-actions-user
+    group: github-actions-user
     mode: "0775"
 
 ufw_enabled: true
@@ -107,9 +106,9 @@ certbot_packages:
 
 certbot_email: "ivanovo.cwi@gmail.com"
 certbot_domains:
-  - victoryoverfat.help
-  - www.victoryoverfat.help
-  - grafana.victoryoverfat.help
+  - last.international
+  - www.last.international
+  - grafana.last.international
 
 certbot_webroot_path: /var/www/certbot
 
