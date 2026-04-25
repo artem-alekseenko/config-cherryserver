@@ -1,8 +1,22 @@
-vof-01-server-config/.idea/
-
-.venv/
-__pycache__/
-*.retry
 .env
 .env.example
 !.env.example
+
+# Local Python virtual environment
+.venv/
+
+# IDE files
+.idea/
+.vscode/
+
+# Python cache
+__pycache__/
+.pytest_cache/
+.cache/
+
+# Ansible runtime artifacts
+*.retry
+
+# Local vault password files must never be committed
+*.vault_pass
+.vault_pass
