@@ -3,7 +3,7 @@ profile: basic
 exclude_paths:
   - .github/
   - .venv/
-  - ansible/inventory/production/host_vars/vof_prod_01_vps/vault.yml
+  - ansible/inventory/production/host_vars/cherryserver/vault.yml
 
 skip_list:
   - yaml[line-length]
