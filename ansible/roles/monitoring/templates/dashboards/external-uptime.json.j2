@@ -93,7 +93,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "max(probe_success{job=\"blackbox_http_2xx\",instance=~\"https://(www\\\\.)?victoryoverfat\\\\.help/?$\"})",
+          "expr": "max(probe_success{job=\"blackbox_http_2xx\",instance=\"{{ monitoring_public_home_url }}\"})",
           "legendFormat": "__auto",
           "range": true,
           "refId": "A"
@@ -174,7 +174,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "max(probe_success{job=\"blackbox_http_2xx\",instance=~\"https://(www\\\\.)?victoryoverfat\\\\.help/healthz/?$\"})",
+          "expr": "max(probe_success{job=\"blackbox_http_2xx\",instance=\"{{ monitoring_public_healthcheck_url }}\"})",
           "legendFormat": "__auto",
           "range": true,
           "refId": "A"
@@ -317,7 +317,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "max(probe_duration_seconds{job=\"blackbox_http_2xx\",instance=~\"https://(www\\\\.)?victoryoverfat\\\\.help/?$\"})",
+          "expr": "max(probe_duration_seconds{job=\"blackbox_http_2xx\",instance=\"{{ monitoring_public_home_url }}\"})",
           "legendFormat": "__auto",
           "range": true,
           "refId": "A"
@@ -388,7 +388,7 @@
           },
           "editorMode": "code",
           "expr": "probe_success{job=\"blackbox_http_2xx\"}",
-          "legendFormat": "{{instance}}",
+          "legendFormat": "{{ '{{' }} instance {{ '}}' }}",
           "range": true,
           "refId": "A"
         }
@@ -462,7 +462,7 @@
           },
           "editorMode": "code",
           "expr": "probe_duration_seconds{job=\"blackbox_http_2xx\"}",
-          "legendFormat": "{{instance}}",
+          "legendFormat": "{{ '{{' }} instance {{ '}}' }}",
           "range": true,
           "refId": "A"
         }
@@ -535,7 +535,7 @@
           },
           "editorMode": "code",
           "expr": "probe_http_status_code{job=\"blackbox_http_2xx\"}",
-          "legendFormat": "{{instance}}",
+          "legendFormat": "{{ '{{' }} instance {{ '}}' }}",
           "range": true,
           "refId": "A"
         }
@@ -608,7 +608,7 @@
           },
           "editorMode": "code",
           "expr": "(probe_ssl_earliest_cert_expiry{job=\"blackbox_http_2xx\"} - time()) / 86400",
-          "legendFormat": "{{instance}}",
+          "legendFormat": "{{ '{{' }} instance {{ '}}' }}",
           "range": true,
           "refId": "A"
         }

@@ -18,7 +18,7 @@ monitoring_grafana_dashboards_dir: "{{ monitoring_grafana_dir }}/dashboards"
 monitoring_compose_file: "{{ monitoring_root_dir }}/compose.monitoring.yml"
 monitoring_env_file: "{{ monitoring_env_dir }}/monitoring.env"
 
-monitoring_domain: grafana.victoryoverfat.help
+monitoring_domain: grafana.example.com
 
 monitoring_grafana_bind_host: 127.0.0.1
 monitoring_grafana_port: 3000
@@ -51,7 +51,7 @@ monitoring_nginx_exporter_container_name: nginx-exporter
 monitoring_node_exporter_container_name: node-exporter
 monitoring_cadvisor_container_name: cadvisor
 
-monitoring_public_base_url: https://victoryoverfat.help
+monitoring_public_base_url: https://example.com
 monitoring_public_home_url: "{{ monitoring_public_base_url }}/"
 monitoring_public_healthcheck_url: "{{ monitoring_public_base_url }}/healthz"
 
@@ -71,8 +71,8 @@ monitoring_nginx_stub_status_url_for_containers: "http://{{ monitoring_host_gate
 monitoring_grafana_alerting_enabled: true
 
 monitoring_alerting_contact_point_name: telegram-production
-monitoring_alerting_folder_name: VOF Alerts
-monitoring_alerting_rule_group_name: vof-production
+monitoring_alerting_folder_name: Monitoring Alerts
+monitoring_alerting_rule_group_name: production
 
 monitoring_alerting_group_by:
   - alertname
@@ -97,3 +97,4 @@ monitoring_alert_tls_for: 15m
 monitoring_basic_auth_htpasswd_owner: root
 monitoring_basic_auth_htpasswd_group: "{{ nginx_worker_group | default('www-data') }}"
 monitoring_basic_auth_htpasswd_mode: "0640"
+monitoring_alerting_uid_prefix: external

@@ -23,6 +23,21 @@ server {
     include {{ nginx_ssl_options_include }};
     ssl_dhparam {{ nginx_ssl_dhparam }};
 
+    # Compress Grafana JS/CSS/JSON assets when the upstream response is not already compressed.
+    gzip on;
+    gzip_vary on;
+    gzip_proxied any;
+    gzip_comp_level 5;
+    gzip_min_length 1024;
+    gzip_types
+        text/plain
+        text/css
+        text/javascript
+        application/javascript
+        application/json
+        application/xml
+        image/svg+xml;
+
     auth_basic "Restricted";
     auth_basic_user_file {{ monitoring_basic_auth_htpasswd_file }};
 
@@ -34,5 +49,12 @@ server {
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Host $host;
+
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+
+        proxy_read_timeout 300s;
+        proxy_send_timeout 300s;
     }
 }

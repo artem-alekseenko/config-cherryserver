@@ -23,7 +23,7 @@
     group: root
     mode: "0644"
 
-- name: Monitoring | Copy Grafana dashboard JSON files
+- name: Monitoring | Copy static Grafana dashboard JSON files
   ansible.builtin.copy:
     src: "dashboards/{{ item }}"
     dest: "{{ monitoring_grafana_dashboards_dir }}/{{ item }}"
@@ -33,7 +33,14 @@
   loop:
     - server-overview.json
     - containers-overview.json
-    - external-uptime.json
+
+- name: Monitoring | Render external uptime Grafana dashboard
+  ansible.builtin.template:
+    src: dashboards/external-uptime.json.j2
+    dest: "{{ monitoring_grafana_dashboards_dir }}/external-uptime.json"
+    owner: root
+    group: root
+    mode: "0644"
 
 - name: Monitoring | Render Grafana alerting contact points provisioning
   ansible.builtin.template:

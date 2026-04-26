@@ -6,7 +6,7 @@ groups:
     folder: {{ monitoring_alerting_folder_name }}
     interval: 10s
     rules:
-      - uid: vof_homepage_down
+      - uid: "{{ monitoring_alerting_uid_prefix }}_homepage_down"
         title: HomepageDown
         condition: B
         data:
@@ -17,7 +17,7 @@ groups:
             datasourceUid: prometheus
             model:
               editorMode: code
-              expr: max(probe_success{job="blackbox_http_2xx",instance=~"https://(www\\.)?victoryoverfat\\.help/?$"})
+              expr: max(probe_success{job="blackbox_http_2xx",instance="{{ monitoring_public_home_url }}"})
               instant: true
               intervalMs: 1000
               legendFormat: __auto
@@ -61,7 +61,7 @@ groups:
           target: homepage
         isPaused: false
 
-      - uid: vof_healthz_down
+      - uid: "{{ monitoring_alerting_uid_prefix }}_healthz_down"
         title: HealthzDown
         condition: B
         data:
@@ -72,7 +72,7 @@ groups:
             datasourceUid: prometheus
             model:
               editorMode: code
-              expr: max(probe_success{job="blackbox_http_2xx",instance=~"https://(www\\.)?victoryoverfat\\.help/healthz/?$"})
+              expr: max(probe_success{job="blackbox_http_2xx",instance="{{ monitoring_public_healthcheck_url }}"})
               instant: true
               intervalMs: 1000
               legendFormat: __auto
