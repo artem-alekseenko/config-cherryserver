@@ -1,0 +1,26 @@
+---
+- name: Monitoring | Assert monitoring Docker image variables are configured
+  ansible.builtin.assert:
+    that:
+      - monitoring_prometheus_image is defined
+      - monitoring_prometheus_image | length > 0
+
+      - monitoring_blackbox_exporter_image is defined
+      - monitoring_blackbox_exporter_image | length > 0
+
+      - monitoring_grafana_image is defined
+      - monitoring_grafana_image | length > 0
+
+      - monitoring_node_exporter_image is defined
+      - monitoring_node_exporter_image | length > 0
+
+      - monitoring_nginx_exporter_image is defined
+      - monitoring_nginx_exporter_image | length > 0
+
+      - monitoring_cadvisor_image is defined
+      - monitoring_cadvisor_image | length > 0
+    fail_msg: >-
+      Monitoring Docker image variables are not fully configured.
+      Define them in inventory, preferably in
+      ansible/inventory/production/group_vars/web/versions.yml.
+    success_msg: Monitoring Docker image variables are configured.

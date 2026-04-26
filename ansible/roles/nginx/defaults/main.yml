@@ -24,6 +24,8 @@ certbot_webroot_path: /var/www/certbot
 # - nginx_org: official nginx.org package repository
 nginx_package_source: ubuntu
 nginx_package_name: nginx
+nginx_package_version: ""
+nginx_package_full_name: "{{ nginx_package_name }}{{ '=' ~ nginx_package_version if (nginx_package_version | default('') | length) > 0 else '' }}"
 nginx_package_state: present
 
 # nginx.org repository settings.

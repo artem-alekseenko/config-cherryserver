@@ -1,4 +1,8 @@
 ---
+- name: Monitoring | Run preflight checks
+  import_tasks: preflight.yml
+  when: monitoring_enabled | bool
+
 - name: Monitoring | Ensure directories exist
   import_tasks: directories.yml
   when: monitoring_enabled | bool

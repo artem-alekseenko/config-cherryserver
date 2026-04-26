@@ -99,8 +99,8 @@
 
 - name: Install nginx
   ansible.builtin.apt:
-    name: "{{ nginx_package_name }}"
-    state: "{{ 'latest' if nginx_package_source == 'nginx_org' else nginx_package_state }}"
+    name: "{{ nginx_package_full_name }}"
+    state: "{{ 'present' if (nginx_package_version | default('') | length) > 0 else ('latest' if nginx_package_source == 'nginx_org' else nginx_package_state) }}"
     update_cache: true
     cache_valid_time: 3600
 

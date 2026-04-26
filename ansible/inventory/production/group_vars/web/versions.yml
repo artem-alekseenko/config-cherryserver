@@ -1,0 +1,27 @@
+---
+# Single source of truth for runtime versions/images used by this VPS config.
+#
+# This file intentionally stores final values, not nested Jinja references,
+# so `ansible-inventory --host cherryserver_01 --yaml` shows readable values.
+
+# Nginx package source/version policy.
+nginx_package_source: nginx_org
+nginx_org_channel: mainline
+
+# Empty string means: install/update to the latest available nginx package
+# from the configured nginx.org channel.
+#
+# To pin an exact apt version, first check available versions on the server:
+#   apt-cache policy nginx
+#
+# Example:
+#   nginx_package_version: "1.29.8-1~noble"
+nginx_package_version: ""
+
+# Monitoring Docker images.
+monitoring_prometheus_image: prom/prometheus:v3.10.0
+monitoring_blackbox_exporter_image: quay.io/prometheus/blackbox-exporter:v0.28.0
+monitoring_grafana_image: grafana/grafana:12.4.2
+monitoring_node_exporter_image: prom/node-exporter:v1.10.2
+monitoring_nginx_exporter_image: nginx/nginx-prometheus-exporter:1.5.1
+monitoring_cadvisor_image: ghcr.io/google/cadvisor:0.56.2

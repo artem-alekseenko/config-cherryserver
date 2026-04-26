@@ -58,12 +58,10 @@ monitoring_public_healthcheck_url: "{{ monitoring_public_base_url }}/healthz"
 monitoring_prometheus_scrape_interval: 15s
 monitoring_prometheus_evaluation_interval: 15s
 
-monitoring_prometheus_image: prom/prometheus:v3.10.0
-monitoring_blackbox_exporter_image: quay.io/prometheus/blackbox-exporter:v0.28.0
-monitoring_grafana_image: grafana/grafana:12.4.2
-monitoring_node_exporter_image: prom/node-exporter:v1.10.2
-monitoring_nginx_exporter_image: nginx/nginx-prometheus-exporter:1.5.1
-monitoring_cadvisor_image: ghcr.io/google/cadvisor:0.56.2
+# Docker image versions are intentionally not defined in role defaults.
+# Define monitoring_*_image variables in inventory.
+# In this project, the source of truth is:
+# ansible/inventory/production/group_vars/web/versions.yml
 
 monitoring_host_gateway_alias: host.docker.internal
 monitoring_nginx_stub_status_url_for_containers: "http://{{ monitoring_host_gateway_alias }}:{{ monitoring_nginx_stub_status_listen_port }}{{ monitoring_nginx_stub_status_path }}"
