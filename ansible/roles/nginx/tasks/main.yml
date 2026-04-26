@@ -104,6 +104,16 @@
     update_cache: true
     cache_valid_time: 3600
 
+- name: Ensure nginx worker user is configured
+  ansible.builtin.lineinfile:
+    path: /etc/nginx/nginx.conf
+    regexp: '^user\s+'
+    line: "user {{ nginx_worker_user }} {{ nginx_worker_group }};"
+    insertbefore: '^worker_processes'
+    state: present
+    backup: true
+  notify: validate and reload nginx
+
 - name: Ensure nginx sites directories exist
   ansible.builtin.file:
     path: "{{ item }}"

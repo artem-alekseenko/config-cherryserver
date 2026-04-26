@@ -92,3 +92,8 @@ monitoring_alert_probe_down_for: 2m
 monitoring_alert_target_down_for: 2m
 monitoring_alert_disk_for: 15m
 monitoring_alert_tls_for: 15m
+
+# Nginx Basic Auth file ownership for Grafana
+monitoring_basic_auth_htpasswd_owner: root
+monitoring_basic_auth_htpasswd_group: "{{ nginx_worker_group | default('www-data') }}"
+monitoring_basic_auth_htpasswd_mode: "0640"

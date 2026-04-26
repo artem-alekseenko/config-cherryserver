@@ -48,3 +48,7 @@ nginx_org_prerequisite_packages:
 # nginx.org packages use /etc/nginx/nginx.conf and /etc/nginx/conf.d/*.conf
 # by default. This project uses Debian/Ubuntu-style sites-available/sites-enabled.
 nginx_manage_sites_enabled_include: true
+
+# Nginx worker runtime user/group
+nginx_worker_user: "{{ 'nginx' if (nginx_package_source | default('ubuntu')) == 'nginx_org' else 'www-data' }}"
+nginx_worker_group: "{{ nginx_worker_user }}"
