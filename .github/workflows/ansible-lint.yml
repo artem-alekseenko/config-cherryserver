@@ -6,6 +6,8 @@ on:
     paths:
       - "ansible/**"
       - "ansible.cfg"
+      - "requirements.txt"
+      - "requirements.yml"
       - ".ansible-lint"
       - ".github/workflows/ansible-lint.yml"
       - ".gitattributes"
@@ -43,18 +45,17 @@ jobs:
           set -Eeuo pipefail
 
           python -m pip install --upgrade pip
-          pip install "ansible>=11,<12" "ansible-lint"
+          python -m pip install -r requirements.txt ansible-lint
 
-          if [[ -f ansible/collections/requirements.yml ]]; then
-            ansible-galaxy collection install \
-              -r ansible/collections/requirements.yml \
-              -p ansible/collections
-          fi
+          ansible-galaxy collection install \
+            -r requirements.yml \
+            -p ansible/collections
 
       - name: Validate required secrets
         shell: bash
         run: |
           set -Eeuo pipefail
+
           test -n "${{ secrets.ANSIBLE_VAULT_PASSWORD }}"
 
       - name: Prepare Vault password file
@@ -62,9 +63,9 @@ jobs:
         run: |
           set -Eeuo pipefail
 
-          install -m 700 -d ~/.config/ansible
-          printf '%s' "${{ secrets.ANSIBLE_VAULT_PASSWORD }}" > ~/.config/ansible/vof-01-server-config.vault_pass
-          chmod 600 ~/.config/ansible/vof-01-server-config.vault_pass
+          install -m 700 -d "$HOME/.config/ansible"
+          printf '%s' "${{ secrets.ANSIBLE_VAULT_PASSWORD }}" > "$HOME/.config/ansible/config-cherryserver.vault_pass"
+          chmod 600 "$HOME/.config/ansible/config-cherryserver.vault_pass"
 
       - name: Run ansible-lint
         shell: bash

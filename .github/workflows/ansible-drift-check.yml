@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ansible-drift-check
+  group: config-cherryserver-ansible-drift-check
   cancel-in-progress: false
 
 jobs:
@@ -21,6 +21,9 @@ jobs:
 
     env:
       ANSIBLE_CONFIG: ansible.cfg
+      ANSIBLE_LIMIT: cherryserver_01
+      ANSIBLE_SSH_ALIAS: ansible-admin_cherryserver
+      ANSIBLE_SSH_USER: ansible-admin
       PY_COLORS: "1"
       ANSIBLE_FORCE_COLOR: "1"
 
@@ -33,24 +36,23 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install Ansible
+      - name: Install Ansible dependencies
         shell: bash
         run: |
           set -Eeuo pipefail
 
           python -m pip install --upgrade pip
-          pip install "ansible>=11,<12"
+          python -m pip install -r requirements.txt
 
-          if [[ -f ansible/collections/requirements.yml ]]; then
-            ansible-galaxy collection install \
-              -r ansible/collections/requirements.yml \
-              -p ansible/collections
-          fi
+          ansible-galaxy collection install \
+            -r requirements.yml \
+            -p ansible/collections
 
       - name: Validate required secrets
         shell: bash
         run: |
           set -Eeuo pipefail
+
           test -n "${{ secrets.ANSIBLE_VAULT_PASSWORD }}"
           test -n "${{ secrets.ANSIBLE_ADMIN_SSH_KEY }}"
           test -n "${{ secrets.VPS_HOST }}"
@@ -61,39 +63,40 @@ jobs:
         run: |
           set -Eeuo pipefail
 
-          install -m 700 -d ~/.config/ansible
-          printf '%s' "${{ secrets.ANSIBLE_VAULT_PASSWORD }}" > ~/.config/ansible/vof-01-server-config.vault_pass
-          chmod 600 ~/.config/ansible/vof-01-server-config.vault_pass
+          install -m 700 -d "$HOME/.config/ansible"
+          printf '%s' "${{ secrets.ANSIBLE_VAULT_PASSWORD }}" > "$HOME/.config/ansible/config-cherryserver.vault_pass"
+          chmod 600 "$HOME/.config/ansible/config-cherryserver.vault_pass"
 
       - name: Prepare SSH
         shell: bash
         run: |
           set -Eeuo pipefail
 
-          install -m 700 -d ~/.ssh
+          install -m 700 -d "$HOME/.ssh"
 
-          printf '%s\n' "${{ secrets.ANSIBLE_ADMIN_SSH_KEY }}" > ~/.ssh/id_ed25519
-          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "${{ secrets.ANSIBLE_ADMIN_SSH_KEY }}" > "$HOME/.ssh/id_ed25519"
+          chmod 600 "$HOME/.ssh/id_ed25519"
 
-          printf '%s\n' "${{ secrets.VPS_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
-          chmod 644 ~/.ssh/known_hosts
+          printf '%s\n' "${{ secrets.VPS_KNOWN_HOSTS }}" > "$HOME/.ssh/known_hosts"
+          chmod 644 "$HOME/.ssh/known_hosts"
 
-          cat > ~/.ssh/config <<EOF
-          Host ansible-admin
+          cat > "$HOME/.ssh/config" <<SSH_CONFIG
+          Host ${ANSIBLE_SSH_ALIAS}
             HostName ${{ secrets.VPS_HOST }}
-            User ansible-admin
+            User ${ANSIBLE_SSH_USER}
             IdentityFile ~/.ssh/id_ed25519
             IdentitiesOnly yes
             StrictHostKeyChecking yes
-          EOF
+          SSH_CONFIG
 
-          chmod 600 ~/.ssh/config
+          chmod 600 "$HOME/.ssh/config"
 
       - name: Sanity-check Ansible connectivity
         shell: bash
         run: |
           set -Eeuo pipefail
-          ansible vof_prod_01_vps -m ping
+
+          ansible "$ANSIBLE_LIMIT" -m ping
 
       - name: Run drift check
         shell: bash
@@ -104,7 +107,7 @@ jobs:
           ansible-playbook ansible/playbooks/site.yml \
             --check \
             --diff \
-            --limit vof_prod_01_vps | tee ansible-drift.log
+            --limit "$ANSIBLE_LIMIT" | tee ansible-drift.log
           playbook_rc=${PIPESTATUS[0]}
           set -e
 
@@ -126,7 +129,7 @@ jobs:
             echo ""
             echo "- Result: success"
             echo "- Playbook: \`ansible/playbooks/site.yml --check --diff\`"
-            echo "- Host: \`vof_prod_01_vps\`"
+            echo "- Host: \`${ANSIBLE_LIMIT}\`"
             echo "- Drift: not detected"
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -139,7 +142,7 @@ jobs:
             echo ""
             echo "- Result: failure"
             echo "- Playbook: \`ansible/playbooks/site.yml --check --diff\`"
-            echo "- Host: \`vof_prod_01_vps\`"
+            echo "- Host: \`${ANSIBLE_LIMIT}\`"
             echo "- Note: inspect the uploaded \`ansible-drift-log\` artifact"
           } >> "$GITHUB_STEP_SUMMARY"
 
