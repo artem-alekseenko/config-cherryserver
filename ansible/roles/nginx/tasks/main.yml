@@ -1,9 +1,152 @@
-- name: Install nginx
+---
+- name: Assert nginx package source is supported
+  ansible.builtin.assert:
+    that:
+      - nginx_package_source in ["ubuntu", "nginx_org"]
+      - nginx_org_channel in ["stable", "mainline"]
+    fail_msg: >-
+      Unsupported nginx package settings:
+      nginx_package_source={{ nginx_package_source }},
+      nginx_org_channel={{ nginx_org_channel }}.
+      Supported sources: ubuntu, nginx_org.
+      Supported nginx.org channels: stable, mainline.
+
+- name: Assert nginx.org repository is used only on Ubuntu
+  ansible.builtin.assert:
+    that:
+      - ansible_distribution == "Ubuntu"
+    fail_msg: >-
+      nginx_package_source=nginx_org currently supports Ubuntu only in this role.
+      Current distribution is {{ ansible_distribution }}.
+  when: nginx_package_source == "nginx_org"
+
+- name: Install nginx.org apt repository prerequisite packages
   ansible.builtin.apt:
-    name: nginx
+    name: "{{ nginx_org_prerequisite_packages }}"
     state: present
     update_cache: true
     cache_valid_time: 3600
+  when: nginx_package_source == "nginx_org"
+
+- name: Check nginx.org signing keyring
+  ansible.builtin.stat:
+    path: "{{ nginx_org_keyring_path }}"
+  register: nginx_org_keyring_stat
+  when: nginx_package_source == "nginx_org"
+
+- name: Download nginx.org signing key
+  ansible.builtin.get_url:
+    url: "{{ nginx_org_signing_key_url }}"
+    dest: "{{ nginx_org_key_tmp_path }}"
+    owner: root
+    group: root
+    mode: "0644"
+  register: nginx_org_signing_key_download
+  when:
+    - nginx_package_source == "nginx_org"
+    - not nginx_org_keyring_stat.stat.exists
+
+- name: Install nginx.org signing keyring
+  ansible.builtin.command:
+    cmd: "gpg --dearmor --yes -o {{ nginx_org_keyring_path }} {{ nginx_org_key_tmp_path }}"
+  when:
+    - nginx_package_source == "nginx_org"
+    - not nginx_org_keyring_stat.stat.exists
+  changed_when: true
+
+- name: Verify nginx.org signing key fingerprint
+  ansible.builtin.command:
+    argv:
+      - gpg
+      - --dry-run
+      - --quiet
+      - --no-keyring
+      - --import
+      - --import-options
+      - import-show
+      - "{{ nginx_org_keyring_path }}"
+  register: nginx_org_key_fingerprint_check
+  changed_when: false
+  failed_when: >-
+    nginx_org_expected_key_fingerprint not in nginx_org_key_fingerprint_check.stdout
+    and nginx_org_expected_key_fingerprint not in nginx_org_key_fingerprint_check.stderr
+  when: nginx_package_source == "nginx_org"
+
+- name: Configure nginx.org apt source
+  ansible.builtin.copy:
+    dest: "{{ nginx_org_apt_source_path }}"
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      deb [signed-by={{ nginx_org_keyring_path }}] https://nginx.org/packages{% if nginx_org_channel == "mainline" %}/mainline{% endif %}/ubuntu {{ ansible_distribution_release }} nginx
+  register: nginx_org_apt_source
+  when: nginx_package_source == "nginx_org"
+
+- name: Configure nginx.org apt pinning
+  ansible.builtin.copy:
+    dest: "{{ nginx_org_apt_preferences_path }}"
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      Package: *
+      Pin: origin nginx.org
+      Pin: release o=nginx
+      Pin-Priority: {{ nginx_org_apt_pin_priority }}
+  register: nginx_org_apt_preferences
+  when: nginx_package_source == "nginx_org"
+
+- name: Install nginx
+  ansible.builtin.apt:
+    name: "{{ nginx_package_name }}"
+    state: "{{ 'latest' if nginx_package_source == 'nginx_org' else nginx_package_state }}"
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Ensure nginx sites directories exist
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - /etc/nginx/sites-available
+    - /etc/nginx/sites-enabled
+
+- name: Ensure nginx.conf includes sites-enabled directory
+  ansible.builtin.lineinfile:
+    path: /etc/nginx/nginx.conf
+    regexp: '^\s*include\s+/etc/nginx/sites-enabled/\*;'
+    line: "    include /etc/nginx/sites-enabled/*;"
+    insertafter: '^\s*include\s+/etc/nginx/conf\.d/\*\.conf;'
+    state: present
+    backup: true
+  when: nginx_manage_sites_enabled_include | bool
+  notify: validate and reload nginx
+
+- name: Read nginx build options
+  ansible.builtin.command:
+    argv:
+      - nginx
+      - -V
+  register: nginx_build_options
+  changed_when: false
+  check_mode: false
+
+- name: Assert nginx binary supports HTTP/3 when enabled
+  ansible.builtin.assert:
+    that:
+      - "'--with-http_v3_module' in ((nginx_build_options.stdout | default('')) ~ (nginx_build_options.stderr | default('')))"
+    fail_msg: >-
+      nginx_http3=true, but installed nginx binary does not support HTTP/3.
+      Expected nginx -V to contain --with-http_v3_module.
+      Current nginx -V stdout:
+      {{ nginx_build_options.stdout | default('') }}
+      Current nginx -V stderr:
+      {{ nginx_build_options.stderr | default('') }}
+  when: nginx_http3 | bool
 
 - name: Ensure websocket upgrade map exists in http context
   ansible.builtin.template:

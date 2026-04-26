@@ -1,3 +1,4 @@
+---
 nginx_site_name: example
 
 nginx_server_names:
@@ -8,7 +9,7 @@ nginx_backend_port: 4000
 
 nginx_tls_enabled: true
 nginx_http3: false
-nginx_alt_svc: 'h3=":443"; ma=86400'
+nginx_alt_svc: ""
 
 nginx_ssl_certificate: /etc/letsencrypt/live/example/fullchain.pem
 nginx_ssl_certificate_key: /etc/letsencrypt/live/example/privkey.pem
@@ -17,3 +18,33 @@ nginx_ssl_dhparam: /etc/letsencrypt/ssl-dhparams.pem
 
 nginx_disable_default_site: false
 certbot_webroot_path: /var/www/certbot
+
+# Package source:
+# - ubuntu: distro package from Ubuntu repositories
+# - nginx_org: official nginx.org package repository
+nginx_package_source: ubuntu
+nginx_package_name: nginx
+nginx_package_state: present
+
+# nginx.org repository settings.
+# mainline is required here because Ubuntu 24.04 distro nginx is 1.24.x
+# and does not provide --with-http_v3_module.
+nginx_org_channel: mainline
+nginx_org_signing_key_url: https://nginx.org/keys/nginx_signing.key
+nginx_org_key_tmp_path: /tmp/nginx_signing.key
+nginx_org_keyring_path: /usr/share/keyrings/nginx-archive-keyring.gpg
+nginx_org_expected_key_fingerprint: "573BFD6B3D8FBC641079A6ABABF5BD827BD9BF62"
+nginx_org_apt_source_path: /etc/apt/sources.list.d/nginx.list
+nginx_org_apt_preferences_path: /etc/apt/preferences.d/99nginx
+nginx_org_apt_pin_priority: 900
+
+nginx_org_prerequisite_packages:
+  - curl
+  - gnupg2
+  - ca-certificates
+  - lsb-release
+  - ubuntu-keyring
+
+# nginx.org packages use /etc/nginx/nginx.conf and /etc/nginx/conf.d/*.conf
+# by default. This project uses Debian/Ubuntu-style sites-available/sites-enabled.
+nginx_manage_sites_enabled_include: true

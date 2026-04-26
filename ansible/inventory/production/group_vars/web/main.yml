@@ -11,6 +11,9 @@ nginx_tls_enabled: true
 nginx_http3: true
 nginx_alt_svc: 'h3=":443"; ma=86400'
 
+nginx_package_source: nginx_org
+nginx_org_channel: mainline
+
 nginx_ssl_certificate: /etc/letsencrypt/live/last.international/fullchain.pem
 nginx_ssl_certificate_key: /etc/letsencrypt/live/last.international/privkey.pem
 nginx_ssl_options_include: /etc/letsencrypt/options-ssl-nginx.conf
