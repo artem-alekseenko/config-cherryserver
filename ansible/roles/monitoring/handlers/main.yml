@@ -9,3 +9,33 @@
     name: nginx
     state: reloaded
   listen: reload nginx
+
+- name: Restart prometheus
+  ansible.builtin.command:
+    argv:
+      - docker
+      - compose
+      - --file
+      - "{{ monitoring_compose_file }}"
+      - --env-file
+      - "{{ monitoring_env_file }}"
+      - restart
+      - "{{ monitoring_prometheus_container_name }}"
+  changed_when: true
+  when: not ansible_check_mode
+  listen: restart prometheus
+
+- name: Restart grafana
+  ansible.builtin.command:
+    argv:
+      - docker
+      - compose
+      - --file
+      - "{{ monitoring_compose_file }}"
+      - --env-file
+      - "{{ monitoring_env_file }}"
+      - restart
+      - "{{ monitoring_grafana_container_name }}"
+  changed_when: true
+  when: not ansible_check_mode
+  listen: restart grafana
