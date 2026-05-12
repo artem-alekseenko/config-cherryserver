@@ -56,6 +56,7 @@ docker_packages:
   - docker-compose-plugin
 
 docker_service_name: docker
+docker_repo_enabled: true
 docker_manage_users: true
 docker_users:
   - github-actions-user

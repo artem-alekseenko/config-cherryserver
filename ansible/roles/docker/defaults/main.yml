@@ -26,3 +26,6 @@ docker_repo_prerequisite_packages:
   - ca-certificates
   - curl
   - python3-debian
+
+docker_legacy_source_files:
+  - /etc/apt/sources.list.d/docker.list

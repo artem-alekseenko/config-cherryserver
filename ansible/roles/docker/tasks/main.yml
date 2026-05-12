@@ -7,6 +7,14 @@
     cache_valid_time: 3600
   when: docker_repo_enabled | bool
 
+- name: Remove legacy Docker apt source files
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: "{{ docker_legacy_source_files }}"
+  register: docker_legacy_sources_removed
+  when: docker_repo_enabled | bool
+
 - name: Ensure Docker apt repository is configured
   ansible.builtin.deb822_repository:
     name: "{{ docker_repo_name }}"
@@ -26,7 +34,7 @@
     update_cache: true
   when:
     - docker_repo_enabled | bool
-    - docker_repo_definition is changed
+    - docker_repo_definition is changed or docker_legacy_sources_removed is changed
 
 - name: Install Docker packages
   ansible.builtin.apt:
