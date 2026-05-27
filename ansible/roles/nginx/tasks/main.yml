@@ -145,18 +145,26 @@
   changed_when: false
   check_mode: false
 
+- name: Read nginx installed version
+  ansible.builtin.command:
+    argv:
+      - nginx
+      - -v
+  register: nginx_installed_version
+  changed_when: false
+  check_mode: false
+
 - name: Report installed nginx version
   ansible.builtin.debug:
     msg: >-
       Installed nginx version:
       {{
         (
-          (nginx_build_options.stdout | default(''))
-          ~ ' '
-          ~ (nginx_build_options.stderr | default(''))
+          nginx_installed_version.stderr
+          | default(nginx_installed_version.stdout, true)
+          | trim
+          | regex_replace('^nginx version:\s*', '')
         )
-        | regex_search('nginx version: \\S+')
-        | regex_replace('^nginx version: ', '')
         | default('unknown', true)
       }}
 
