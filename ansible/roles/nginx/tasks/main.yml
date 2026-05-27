@@ -145,6 +145,18 @@
   changed_when: false
   check_mode: false
 
+- name: Report installed nginx version
+  ansible.builtin.debug:
+    msg: >-
+      Installed nginx version:
+      {{
+        (
+          (nginx_build_options.stdout | default(''))
+          ~ ' '
+          ~ (nginx_build_options.stderr | default(''))
+        ) | regex_search('nginx version: \\S+') | default('unknown', true)
+      }}
+
 - name: Assert nginx binary supports HTTP/3 when enabled
   ansible.builtin.assert:
     that:
