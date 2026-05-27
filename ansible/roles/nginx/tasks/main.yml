@@ -154,7 +154,10 @@
           (nginx_build_options.stdout | default(''))
           ~ ' '
           ~ (nginx_build_options.stderr | default(''))
-        ) | regex_search('nginx version: \\S+') | default('unknown', true)
+        )
+        | regex_search('nginx version: \\S+')
+        | regex_replace('^nginx version: ', '')
+        | default('unknown', true)
       }}
 
 - name: Assert nginx binary supports HTTP/3 when enabled
