@@ -6,6 +6,7 @@
     owner: root
     group: root
     mode: "0644"
+  notify: restart grafana
 
 - name: Monitoring | Render Grafana Prometheus datasource provisioning
   ansible.builtin.template:
