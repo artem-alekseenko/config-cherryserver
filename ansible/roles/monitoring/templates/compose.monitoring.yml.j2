@@ -76,7 +76,7 @@ services:
     restart: unless-stopped
     network_mode: host
     command:
-      - --nginx.scrape-uri=http://127.0.0.1:8081/nginx_status
+      - --nginx.scrape-uri=http://{{ monitoring_nginx_stub_status_listen_host }}:{{ monitoring_nginx_stub_status_listen_port }}{{ monitoring_nginx_stub_status_path }}
 
 networks:
   {{ monitoring_docker_network_name }}:

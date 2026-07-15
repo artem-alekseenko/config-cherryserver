@@ -1,17 +1,14 @@
 server {
-    listen 8081;
-    listen [::]:8081;
+    listen {{ monitoring_nginx_stub_status_listen_host }}:{{ monitoring_nginx_stub_status_listen_port }};
 
     server_name _;
 
     access_log off;
     error_log /var/log/nginx/stub_status_error.log warn;
 
-    location = /nginx_status {
+    location = {{ monitoring_nginx_stub_status_path }} {
         stub_status;
         allow 127.0.0.1;
-        allow ::1;
-        allow 172.16.0.0/12;
         deny all;
     }
 }

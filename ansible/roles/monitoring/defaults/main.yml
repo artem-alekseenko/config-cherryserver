@@ -64,7 +64,6 @@ monitoring_prometheus_evaluation_interval: 15s
 # ansible/inventory/production/group_vars/web/versions.yml
 
 monitoring_host_gateway_alias: host.docker.internal
-monitoring_nginx_stub_status_url_for_containers: "http://{{ monitoring_host_gateway_alias }}:{{ monitoring_nginx_stub_status_listen_port }}{{ monitoring_nginx_stub_status_path }}"
 
 monitoring_grafana_alerting_enabled: true
 
