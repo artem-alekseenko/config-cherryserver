@@ -1,0 +1,20 @@
+---
+unattended_upgrades_enabled: true
+
+unattended_upgrades_package: unattended-upgrades
+unattended_upgrades_periodic_config_path: /etc/apt/apt.conf.d/20auto-upgrades
+unattended_upgrades_policy_config_path: /etc/apt/apt.conf.d/52unattended-upgrades-local
+
+unattended_upgrades_update_package_lists_interval: 1
+unattended_upgrades_install_interval: 1
+unattended_upgrades_automatic_reboot: false
+
+unattended_upgrades_allowed_origins:
+  - "${distro_id}:${distro_codename}"
+  - "${distro_id}:${distro_codename}-security"
+  - "${distro_id}ESMApps:${distro_codename}-apps-security"
+  - "${distro_id}ESM:${distro_codename}-infra-security"
+
+unattended_upgrades_timers:
+  - apt-daily.timer
+  - apt-daily-upgrade.timer

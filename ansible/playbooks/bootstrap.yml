@@ -27,3 +27,4 @@
     - role: ssh_hardening
     - role: nginx
     - role: certbot
+    - role: unattended_upgrades

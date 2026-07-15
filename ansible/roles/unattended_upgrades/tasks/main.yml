@@ -1,0 +1,51 @@
+---
+- name: Unattended upgrades | Validate configuration
+  ansible.builtin.assert:
+    that:
+      - unattended_upgrades_update_package_lists_interval | int > 0
+      - unattended_upgrades_install_interval | int > 0
+      - unattended_upgrades_allowed_origins | length > 0
+      - unattended_upgrades_timers | length > 0
+    fail_msg: Unattended upgrades intervals, origins, and timers must not be empty or disabled
+  when: unattended_upgrades_enabled | bool
+
+- name: Unattended upgrades | Install package
+  ansible.builtin.apt:
+    name: "{{ unattended_upgrades_package }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+  when: unattended_upgrades_enabled | bool
+
+- name: Unattended upgrades | Configure periodic execution
+  ansible.builtin.template:
+    src: 20auto-upgrades.j2
+    dest: "{{ unattended_upgrades_periodic_config_path }}"
+    owner: root
+    group: root
+    mode: "0644"
+  when: unattended_upgrades_enabled | bool
+
+- name: Unattended upgrades | Configure allowed origins and reboot policy
+  ansible.builtin.template:
+    src: 52unattended-upgrades-local.j2
+    dest: "{{ unattended_upgrades_policy_config_path }}"
+    owner: root
+    group: root
+    mode: "0644"
+  when: unattended_upgrades_enabled | bool
+
+- name: Unattended upgrades | Validate effective APT configuration
+  ansible.builtin.command: /usr/bin/apt-config dump
+  changed_when: false
+  when:
+    - unattended_upgrades_enabled | bool
+    - not ansible_check_mode
+
+- name: Unattended upgrades | Enable and start APT timers
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+  loop: "{{ unattended_upgrades_timers }}"
+  when: unattended_upgrades_enabled | bool
