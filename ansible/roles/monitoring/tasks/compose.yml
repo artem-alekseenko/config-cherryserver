@@ -29,11 +29,47 @@
   changed_when: false
   when: not ansible_check_mode
 
+- name: Monitoring | Check monitoring container runtime drift
+  vars:
+    monitoring_expected_runtime_containers:
+      - name: "{{ monitoring_prometheus_container_name }}"
+        image: "{{ monitoring_prometheus_image }}"
+      - name: "{{ monitoring_blackbox_exporter_container_name }}"
+        image: "{{ monitoring_blackbox_exporter_image }}"
+      - name: "{{ monitoring_grafana_container_name }}"
+        image: "{{ monitoring_grafana_image }}"
+      - name: "{{ monitoring_node_exporter_container_name }}"
+        image: "{{ monitoring_node_exporter_image }}"
+      - name: "{{ monitoring_cadvisor_container_name }}"
+        image: "{{ monitoring_cadvisor_image }}"
+      - name: "{{ monitoring_nginx_exporter_container_name }}"
+        image: "{{ monitoring_nginx_exporter_image }}"
+  ansible.builtin.command:
+    argv:
+      - docker
+      - container
+      - inspect
+      - --format
+      - "{% raw %}{{ .State.Status }}|{{ .Config.Image }}{% endraw %}"
+      - "{{ item.name }}"
+  loop: "{{ monitoring_expected_runtime_containers }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: monitoring_runtime_container
+  changed_when: >-
+    monitoring_runtime_container.rc != 0
+    or monitoring_runtime_container.stdout != ("running|" ~ item.image)
+  failed_when: false
+  check_mode: false
+  when: ansible_check_mode
+
 - name: Monitoring | Skip monitoring stack apply in check mode
   ansible.builtin.debug:
     msg: >-
       Check mode: monitoring Docker Compose apply skipped.
-      Compose file and env file were rendered and validated only.
+      Ansible template drift and monitoring container runtime state were
+      checked; candidate Compose validation requires rendered files and was
+      skipped.
   when: ansible_check_mode
 
 - name: Monitoring | Start monitoring Docker Compose stack
