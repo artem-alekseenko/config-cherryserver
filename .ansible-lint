@@ -4,7 +4,7 @@ exclude_paths:
   - .github/
   - .venv/
   - ansible/collections/
-  - ansible/inventory/production/host_vars/cherryserver/vault.yml
+  - ansible/inventory/production/host_vars/cherryserver_01/vault.yml
 
 skip_list:
   - yaml[line-length]
