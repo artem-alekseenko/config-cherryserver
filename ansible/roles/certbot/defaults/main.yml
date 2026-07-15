@@ -7,6 +7,7 @@ certbot_packages:
 certbot_email: ""
 certbot_domains: []
 certbot_webroot_path: /var/www/certbot
+certbot_nginx_deploy_hook_path: /etc/letsencrypt/renewal-hooks/deploy/reload-nginx
 
 certbot_agree_tos: true
 certbot_no_eff_email: true

@@ -23,6 +23,24 @@
     cache_valid_time: 3600
   when: certbot_enabled | bool
 
+- name: Certbot | Ensure deploy hook directory exists
+  ansible.builtin.file:
+    path: "{{ certbot_nginx_deploy_hook_path | dirname }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: certbot_enabled | bool
+
+- name: Certbot | Install nginx reload deploy hook
+  ansible.builtin.copy:
+    src: reload-nginx
+    dest: "{{ certbot_nginx_deploy_hook_path }}"
+    owner: root
+    group: root
+    mode: "0755"
+  when: certbot_enabled | bool
+
 - name: Certbot | Ensure certbot webroot directory exists
   ansible.builtin.file:
     path: "{{ certbot_webroot_path }}"
@@ -122,6 +140,7 @@
           '-w', certbot_webroot_path,
           '--cert-name', certbot_primary_domain,
           '--renew-with-new-domains',
+          '--deploy-hook', certbot_nginx_deploy_hook_path,
           '--non-interactive',
           '--agree-tos',
           '--email', certbot_email
@@ -146,6 +165,7 @@
           '--webroot',
           '-w', certbot_webroot_path,
           '--email', certbot_email,
+          '--deploy-hook', certbot_nginx_deploy_hook_path,
           '--non-interactive'
         ]
         + certbot_optional_argv
