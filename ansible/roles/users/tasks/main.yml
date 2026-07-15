@@ -1,3 +1,16 @@
+---
+- name: Assert managed users have authorized public keys
+  ansible.builtin.assert:
+    that:
+      - item.authorized_keys is defined
+      - item.authorized_keys | default([]) | length > 0
+    fail_msg: >-
+      Managed user {{ item.name }} must define at least one
+      authorized public key.
+  loop: "{{ managed_users }}"
+  loop_control:
+    label: "{{ item.name }}"
+
 - name: Ensure managed users exist
   ansible.builtin.user:
     name: "{{ item.name }}"
@@ -18,16 +31,28 @@
     mode: "0700"
   loop: "{{ managed_users }}"
 
-- name: Ensure authorized_keys contains managed public keys
-  ansible.builtin.lineinfile:
-    path: "/home/{{ item.0.name }}/.ssh/authorized_keys"
-    line: "{{ item.1 }}"
-    create: true
-    owner: "{{ item.0.name }}"
-    group: "{{ item.0.name }}"
-    mode: "0600"
+- name: Ensure managed users have exactly the declared authorized public keys
+  ansible.posix.authorized_key:
+    user: "{{ item.name }}"
+    key: "{{ item.authorized_keys | join('\n') }}"
+    path: "/home/{{ item.name }}/.ssh/authorized_keys"
     state: present
-  loop: "{{ managed_users | subelements('authorized_keys', skip_missing=True) }}"
+    exclusive: true
+    manage_dir: false
+  loop: "{{ managed_users }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Ensure authorized_keys permissions are restricted
+  ansible.builtin.file:
+    path: "/home/{{ item.name }}/.ssh/authorized_keys"
+    state: file
+    owner: "{{ item.name }}"
+    group: "{{ item.name }}"
+    mode: "0600"
+  loop: "{{ managed_users }}"
+  loop_control:
+    label: "{{ item.name }}"
 
 - name: Ensure passwordless sudo drop-in exists where requested
   ansible.builtin.copy:
@@ -37,4 +62,10 @@
     group: root
     mode: "0440"
     validate: "/usr/sbin/visudo -cf %s"
-  loop: "{{ managed_users | selectattr('sudo_nopasswd', 'defined') | selectattr('sudo_nopasswd') | list }}"
+  loop: >-
+    {{
+      managed_users
+      | selectattr('sudo_nopasswd', 'defined')
+      | selectattr('sudo_nopasswd')
+      | list
+    }}
