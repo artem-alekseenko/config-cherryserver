@@ -10,7 +10,8 @@ nginx_backend_port: 4000
 nginx_tls_enabled: true
 nginx_http3: true
 nginx_alt_svc: 'h3=":443"; ma=86400'
-
+nginx_hsts_enabled: true
+nginx_hsts_value: "max-age=31536000; includeSubDomains"
 
 nginx_ssl_certificate: /etc/letsencrypt/live/last.international/fullchain.pem
 nginx_ssl_certificate_key: /etc/letsencrypt/live/last.international/privkey.pem

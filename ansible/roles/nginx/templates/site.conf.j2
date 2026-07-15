@@ -35,6 +35,9 @@ server {
     ssl_certificate_key {{ nginx_ssl_certificate_key }};
     include {{ nginx_ssl_options_include }};
     ssl_dhparam {{ nginx_ssl_dhparam }};
+{% if nginx_hsts_enabled | bool %}
+    add_header Strict-Transport-Security "{{ nginx_hsts_value }}" always;
+{% endif %}
 
     location / {
         proxy_pass http://{{ nginx_backend_host }}:{{ nginx_backend_port }};
