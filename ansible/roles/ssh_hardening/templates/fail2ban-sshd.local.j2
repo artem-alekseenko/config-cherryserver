@@ -1,0 +1,10 @@
+# Managed by Ansible. Local changes will be overwritten.
+[sshd]
+enabled = true
+backend = {{ ssh_hardening_fail2ban_backend }}
+banaction = {{ ssh_hardening_fail2ban_banaction }}
+port = ssh
+maxretry = {{ ssh_hardening_fail2ban_maxretry }}
+findtime = {{ ssh_hardening_fail2ban_findtime }}
+bantime = {{ ssh_hardening_fail2ban_bantime }}
+bantime.increment = {{ ssh_hardening_fail2ban_bantime_increment | bool | lower }}

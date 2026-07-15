@@ -24,5 +24,6 @@
     - role: docker
     - role: app_dirs
     - role: ufw
+    - role: ssh_hardening
     - role: nginx
     - role: certbot

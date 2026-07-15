@@ -1,0 +1,22 @@
+---
+- name: SSH hardening | Validate OpenSSH configuration
+  ansible.builtin.command: /usr/sbin/sshd -t
+  listen: SSH hardening | Validate and reload OpenSSH
+  changed_when: false
+
+- name: SSH hardening | Reload OpenSSH service
+  ansible.builtin.service:
+    name: ssh
+    state: reloaded
+  listen: SSH hardening | Validate and reload OpenSSH
+
+- name: SSH hardening | Validate Fail2ban configuration
+  ansible.builtin.command: /usr/bin/fail2ban-client -t
+  listen: SSH hardening | Validate and restart Fail2ban
+  changed_when: false
+
+- name: SSH hardening | Restart Fail2ban service
+  ansible.builtin.service:
+    name: fail2ban
+    state: restarted
+  listen: SSH hardening | Validate and restart Fail2ban
