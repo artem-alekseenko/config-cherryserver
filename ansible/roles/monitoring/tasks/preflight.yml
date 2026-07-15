@@ -38,3 +38,15 @@
       greater than critical days, and root filesystem ratios must satisfy
       0 < warning < critical <= 1.
     success_msg: Monitoring alert thresholds are valid.
+
+- name: Monitoring | Assert Grafana alerting secrets are configured
+  ansible.builtin.assert:
+    that:
+      - (vault_monitoring_telegram_bot_token | default('') | string | length) > 0
+      - (vault_monitoring_telegram_chat_id | default('') | string | length) > 0
+    fail_msg: >-
+      Grafana alerting secrets are not fully configured. Define
+      vault_monitoring_telegram_bot_token and vault_monitoring_telegram_chat_id
+      in the host Vault.
+    success_msg: Grafana alerting secrets are configured.
+  when: monitoring_grafana_alerting_enabled | bool
