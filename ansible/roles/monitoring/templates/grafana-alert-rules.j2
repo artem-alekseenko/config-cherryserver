@@ -115,3 +115,318 @@ groups:
           component: external
           target: healthz
         isPaused: false
+
+      - uid: "{{ monitoring_alerting_uid_prefix }}_target_down"
+        title: TargetDown
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: prometheus
+            model:
+              editorMode: code
+              expr: min by (job, instance) (up{job=~"prometheus|node_exporter|cadvisor|nginx_exporter|blackbox_exporter"})
+              instant: true
+              intervalMs: 1000
+              legendFormat: __auto
+              maxDataPoints: 43200
+              range: false
+              refId: A
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params:
+                      - 1
+                    type: lt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - B
+                  reducer:
+                    params: []
+                    type: last
+                  type: query
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: A
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: B
+              type: threshold
+        noDataState: Alerting
+        execErrState: Alerting
+        for: {{ monitoring_alert_target_down_for }}
+        annotations:
+          summary: Monitoring target is down
+          description: A Prometheus scrape target has been unavailable for more than {{ monitoring_alert_target_down_for }}.
+        labels:
+          severity: critical
+          component: monitoring
+          target: scrape
+        isPaused: false
+
+      - uid: "{{ monitoring_alerting_uid_prefix }}_tls_expiry_warning"
+        title: TLSCertificateExpiryWarning
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: prometheus
+            model:
+              editorMode: code
+              expr: >-
+                (
+                  min(
+                    (probe_ssl_earliest_cert_expiry{job="blackbox_http_2xx"} - time()) / 86400
+                  )
+                  < bool {{ monitoring_alert_tls_warning_days }}
+                )
+                *
+                (
+                  min(
+                    (probe_ssl_earliest_cert_expiry{job="blackbox_http_2xx"} - time()) / 86400
+                  )
+                  >= bool {{ monitoring_alert_tls_critical_days }}
+                )
+              instant: true
+              intervalMs: 1000
+              legendFormat: __auto
+              maxDataPoints: 43200
+              range: false
+              refId: A
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params:
+                      - 0
+                    type: gt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - B
+                  reducer:
+                    params: []
+                    type: last
+                  type: query
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: A
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: B
+              type: threshold
+        noDataState: OK
+        execErrState: Alerting
+        for: {{ monitoring_alert_tls_for }}
+        annotations:
+          summary: TLS certificate expires soon
+          description: TLS certificate lifetime is below {{ monitoring_alert_tls_warning_days }} days.
+        labels:
+          severity: warning
+          component: tls
+          target: certificate
+        isPaused: false
+
+      - uid: "{{ monitoring_alerting_uid_prefix }}_tls_expiry_critical"
+        title: TLSCertificateExpiryCritical
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: prometheus
+            model:
+              editorMode: code
+              expr: >-
+                min(
+                  (probe_ssl_earliest_cert_expiry{job="blackbox_http_2xx"} - time()) / 86400
+                )
+                < bool {{ monitoring_alert_tls_critical_days }}
+              instant: true
+              intervalMs: 1000
+              legendFormat: __auto
+              maxDataPoints: 43200
+              range: false
+              refId: A
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params:
+                      - 0
+                    type: gt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - B
+                  reducer:
+                    params: []
+                    type: last
+                  type: query
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: A
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: B
+              type: threshold
+        noDataState: OK
+        execErrState: Alerting
+        for: {{ monitoring_alert_tls_for }}
+        annotations:
+          summary: TLS certificate expiry is critical
+          description: TLS certificate lifetime is below {{ monitoring_alert_tls_critical_days }} days.
+        labels:
+          severity: critical
+          component: tls
+          target: certificate
+        isPaused: false
+
+      - uid: "{{ monitoring_alerting_uid_prefix }}_rootfs_usage_warning"
+        title: RootFilesystemUsageWarning
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: prometheus
+            model:
+              editorMode: code
+              expr: >-
+                (
+                  1 - (
+                    node_filesystem_avail_bytes{job="node_exporter",mountpoint="/",fstype!~"tmpfs|overlay"}
+                    /
+                    node_filesystem_size_bytes{job="node_exporter",mountpoint="/",fstype!~"tmpfs|overlay"}
+                  )
+                  >= bool {{ monitoring_alert_rootfs_warning_ratio }}
+                )
+                *
+                (
+                  1 - (
+                    node_filesystem_avail_bytes{job="node_exporter",mountpoint="/",fstype!~"tmpfs|overlay"}
+                    /
+                    node_filesystem_size_bytes{job="node_exporter",mountpoint="/",fstype!~"tmpfs|overlay"}
+                  )
+                  < bool {{ monitoring_alert_rootfs_critical_ratio }}
+                )
+              instant: true
+              intervalMs: 1000
+              legendFormat: __auto
+              maxDataPoints: 43200
+              range: false
+              refId: A
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params:
+                      - 0
+                    type: gt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - B
+                  reducer:
+                    params: []
+                    type: last
+                  type: query
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: A
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: B
+              type: threshold
+        noDataState: OK
+        execErrState: Alerting
+        for: {{ monitoring_alert_disk_for }}
+        annotations:
+          summary: Root filesystem usage is high
+          description: Root filesystem usage is at or above {{ monitoring_alert_rootfs_warning_ratio }}.
+        labels:
+          severity: warning
+          component: filesystem
+          target: rootfs
+        isPaused: false
+
+      - uid: "{{ monitoring_alerting_uid_prefix }}_rootfs_usage_critical"
+        title: RootFilesystemUsageCritical
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: prometheus
+            model:
+              editorMode: code
+              expr: >-
+                1 - (
+                  node_filesystem_avail_bytes{job="node_exporter",mountpoint="/",fstype!~"tmpfs|overlay"}
+                  /
+                  node_filesystem_size_bytes{job="node_exporter",mountpoint="/",fstype!~"tmpfs|overlay"}
+                )
+                >= bool {{ monitoring_alert_rootfs_critical_ratio }}
+              instant: true
+              intervalMs: 1000
+              legendFormat: __auto
+              maxDataPoints: 43200
+              range: false
+              refId: A
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params:
+                      - 0
+                    type: gt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - B
+                  reducer:
+                    params: []
+                    type: last
+                  type: query
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: A
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: B
+              type: threshold
+        noDataState: OK
+        execErrState: Alerting
+        for: {{ monitoring_alert_disk_for }}
+        annotations:
+          summary: Root filesystem usage is critical
+          description: Root filesystem usage is at or above {{ monitoring_alert_rootfs_critical_ratio }}.
+        labels:
+          severity: critical
+          component: filesystem
+          target: rootfs
+        isPaused: false

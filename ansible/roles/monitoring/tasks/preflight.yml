@@ -24,3 +24,17 @@
       Define them in inventory, preferably in
       ansible/inventory/production/group_vars/web/versions.yml.
     success_msg: Monitoring Docker image variables are configured.
+
+- name: Monitoring | Assert alert thresholds are valid
+  ansible.builtin.assert:
+    that:
+      - (monitoring_alert_tls_critical_days | int) > 0
+      - (monitoring_alert_tls_warning_days | int) > (monitoring_alert_tls_critical_days | int)
+      - (monitoring_alert_rootfs_warning_ratio | float) > 0
+      - (monitoring_alert_rootfs_warning_ratio | float) < (monitoring_alert_rootfs_critical_ratio | float)
+      - (monitoring_alert_rootfs_critical_ratio | float) <= 1
+    fail_msg: >-
+      Monitoring alert thresholds are invalid. TLS warning days must be
+      greater than critical days, and root filesystem ratios must satisfy
+      0 < warning < critical <= 1.
+    success_msg: Monitoring alert thresholds are valid.
