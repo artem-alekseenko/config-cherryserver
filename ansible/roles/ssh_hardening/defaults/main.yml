@@ -15,10 +15,13 @@ ssh_hardening_login_grace_time: 30
 
 ssh_hardening_fail2ban_enabled: true
 ssh_hardening_fail2ban_package: fail2ban
+ssh_hardening_fail2ban_daemon_config_path: /etc/fail2ban/fail2ban.local
 ssh_hardening_fail2ban_config_path: /etc/fail2ban/jail.d/sshd.local
+ssh_hardening_fail2ban_dbpurgeage: 7d
 ssh_hardening_fail2ban_backend: systemd
 ssh_hardening_fail2ban_banaction: ufw
 ssh_hardening_fail2ban_maxretry: 5
-ssh_hardening_fail2ban_findtime: 10m
+ssh_hardening_fail2ban_findtime: 1h
 ssh_hardening_fail2ban_bantime: 1h
 ssh_hardening_fail2ban_bantime_increment: true
+ssh_hardening_fail2ban_bantime_maxtime: 1w

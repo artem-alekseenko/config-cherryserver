@@ -37,6 +37,18 @@
     - ssh_hardening_enabled | bool
     - ssh_hardening_fail2ban_enabled | bool
 
+- name: SSH hardening | Install Fail2ban daemon configuration
+  ansible.builtin.template:
+    src: fail2ban.local.j2
+    dest: "{{ ssh_hardening_fail2ban_daemon_config_path }}"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: SSH hardening | Validate and restart Fail2ban
+  when:
+    - ssh_hardening_enabled | bool
+    - ssh_hardening_fail2ban_enabled | bool
+
 - name: SSH hardening | Install Fail2ban SSH jail
   ansible.builtin.template:
     src: fail2ban-sshd.local.j2

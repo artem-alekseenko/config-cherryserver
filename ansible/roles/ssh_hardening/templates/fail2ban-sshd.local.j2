@@ -8,3 +8,4 @@ maxretry = {{ ssh_hardening_fail2ban_maxretry }}
 findtime = {{ ssh_hardening_fail2ban_findtime }}
 bantime = {{ ssh_hardening_fail2ban_bantime }}
 bantime.increment = {{ ssh_hardening_fail2ban_bantime_increment | bool | lower }}
+bantime.maxtime = {{ ssh_hardening_fail2ban_bantime_maxtime }}
