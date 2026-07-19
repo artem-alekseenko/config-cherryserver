@@ -6,7 +6,9 @@ on:
     paths:
       - "ansible/**"
       - "ansible.cfg"
-      - "requirements.txt"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".python-version"
       - "requirements.yml"
       - ".ansible-lint"
       - ".github/workflows/ansible-lint.yml"
@@ -34,20 +36,22 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - name: Set up uv
+        uses: astral-sh/setup-uv@11f9893b081a58869d3b5fccaea48c9e9e46f990 # v8.3.2
         with:
-          python-version: "3.12"
+          enable-cache: true
+          cache-python: true
+          cache-dependency-glob: uv.lock
 
       - name: Install lint dependencies
         shell: bash
         run: |
           set -Eeuo pipefail
 
-          python -m pip install --upgrade pip
-          python -m pip install -r requirements.txt ansible-lint
+          uv python install
+          uv sync --locked
 
-          ansible-galaxy collection install \
+          uv run --locked ansible-galaxy collection install \
             -r requirements.yml \
             -p ansible/collections
 
@@ -73,7 +77,7 @@ jobs:
           set -Eeuo pipefail
 
           set +e
-          ansible-lint | tee ansible-lint.log
+          uv run --locked ansible-lint | tee ansible-lint.log
           lint_rc=${PIPESTATUS[0]}
           set -e
 

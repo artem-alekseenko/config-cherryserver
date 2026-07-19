@@ -29,20 +29,22 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - name: Set up uv
+        uses: astral-sh/setup-uv@11f9893b081a58869d3b5fccaea48c9e9e46f990 # v8.3.2
         with:
-          python-version: "3.12"
+          enable-cache: true
+          cache-python: true
+          cache-dependency-glob: uv.lock
 
       - name: Install Ansible dependencies
         shell: bash
         run: |
           set -Eeuo pipefail
 
-          python -m pip install --upgrade pip
-          python -m pip install -r requirements.txt
+          uv python install
+          uv sync --locked --no-dev
 
-          ansible-galaxy collection install \
+          uv run --locked --no-dev ansible-galaxy collection install \
             -r requirements.yml \
             -p ansible/collections
 
@@ -94,7 +96,7 @@ jobs:
         run: |
           set -Eeuo pipefail
 
-          ansible "$ANSIBLE_LIMIT" -m ping
+          uv run --locked --no-dev ansible "$ANSIBLE_LIMIT" -m ping
 
       - name: Apply site.yml
         shell: bash
@@ -102,7 +104,7 @@ jobs:
           set -Eeuo pipefail
 
           set +e
-          ansible-playbook ansible/playbooks/site.yml \
+          uv run --locked --no-dev ansible-playbook ansible/playbooks/site.yml \
             --limit "$ANSIBLE_LIMIT" | tee ansible-apply.log
           playbook_rc=${PIPESTATUS[0]}
           set -e
