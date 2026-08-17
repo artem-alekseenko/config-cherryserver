@@ -2,6 +2,20 @@ name: Ansible lint
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - "ansible/**"
+      - "ansible.cfg"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".python-version"
+      - "requirements.yml"
+      - ".ansible-lint"
+      - ".pre-commit-config.yaml"
+      - ".github/workflows/ansible-lint.yml"
+      - ".gitattributes"
   pull_request:
     paths:
       - "ansible/**"
@@ -11,6 +25,7 @@ on:
       - ".python-version"
       - "requirements.yml"
       - ".ansible-lint"
+      - ".pre-commit-config.yaml"
       - ".github/workflows/ansible-lint.yml"
       - ".gitattributes"
 

@@ -1,22 +1,22 @@
 ---
 - name: Monitoring | Run preflight checks
-  import_tasks: preflight.yml
+  ansible.builtin.import_tasks: preflight.yml
   when: monitoring_enabled | bool
 
 - name: Monitoring | Ensure directories exist
-  import_tasks: directories.yml
+  ansible.builtin.import_tasks: directories.yml
   when: monitoring_enabled | bool
 
 - name: Monitoring | Render environment file
-  import_tasks: env.yml
+  ansible.builtin.import_tasks: env.yml
   when: monitoring_enabled | bool
 
 - name: Monitoring | Render Prometheus configuration
-  import_tasks: prometheus.yml
+  ansible.builtin.import_tasks: prometheus.yml
   when: monitoring_enabled | bool
 
 - name: Monitoring | Render Grafana configuration
-  import_tasks: grafana.yml
+  ansible.builtin.import_tasks: grafana.yml
   when: monitoring_enabled | bool
 
 - name: Monitoring | Assert basic auth vault secret is configured
@@ -31,13 +31,13 @@
   when: monitoring_enabled | bool
 
 - name: Monitoring | Manage Grafana basic auth file
-  import_tasks: htpasswd.yml
+  ansible.builtin.import_tasks: htpasswd.yml
   when: monitoring_enabled | bool
 
 - name: Monitoring | Manage Nginx configuration
-  import_tasks: nginx.yml
+  ansible.builtin.import_tasks: nginx.yml
   when: monitoring_enabled | bool
 
 - name: Monitoring | Manage monitoring compose stack
-  import_tasks: compose.yml
+  ansible.builtin.import_tasks: compose.yml
   when: monitoring_enabled | bool

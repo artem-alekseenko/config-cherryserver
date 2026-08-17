@@ -22,4 +22,5 @@
 - name: Generate shared DH params file
   ansible.builtin.command:
     cmd: openssl dhparam -out /etc/letsencrypt/ssl-dhparams.pem 2048
+    creates: /etc/letsencrypt/ssl-dhparams.pem
   when: not certbot_ssl_dhparams_stat.stat.exists

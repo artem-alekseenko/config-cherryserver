@@ -1,0 +1,34 @@
+# Local git hooks via https://pre-commit.com
+# Install once: uv sync && uv run pre-commit install
+# Run manually:  uv run pre-commit run --all-files
+---
+repos:
+  - repo: local
+    hooks:
+      # Keep collections in sync before lint (same as CI).
+      - id: ansible-galaxy-collections
+        name: ansible-galaxy collections
+        entry: >-
+          bash -c 'uv run --locked ansible-galaxy collection install
+          -r requirements.yml -p ansible/collections'
+        language: system
+        pass_filenames: false
+        files: ^(requirements\.yml|ansible/|\.ansible-lint$)
+
+      # Use the project uv environment so ansible-lint/ansible-core
+      # versions stay aligned with pyproject.toml / uv.lock.
+      - id: ansible-lint
+        name: ansible-lint
+        entry: bash -c 'uv run --locked ansible-lint'
+        language: system
+        pass_filenames: false
+        files: >-
+          (?x)^(
+            ansible/|
+            requirements\.yml|
+            ansible\.cfg|
+            \.ansible-lint|
+            pyproject\.toml|
+            uv\.lock|
+            \.python-version
+          )
