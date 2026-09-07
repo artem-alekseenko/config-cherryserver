@@ -19,9 +19,9 @@ nginx_org_channel: mainline
 nginx_package_version: ""
 
 # Monitoring Docker images.
-monitoring_prometheus_image: prom/prometheus:v3.13.2
+monitoring_prometheus_image: prom/prometheus:v3.14.0
 monitoring_blackbox_exporter_image: quay.io/prometheus/blackbox-exporter:v0.28.0
-monitoring_grafana_image: grafana/grafana:13.1.3
+monitoring_grafana_image: grafana/grafana:13.2.1
 monitoring_node_exporter_image: prom/node-exporter:v1.12.1
 monitoring_nginx_exporter_image: nginx/nginx-prometheus-exporter:1.5.3
 monitoring_cadvisor_image: ghcr.io/google/cadvisor:0.60.5
