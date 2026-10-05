@@ -58,12 +58,13 @@ services:
     image: {{ monitoring_cadvisor_image }}
     container_name: {{ monitoring_cadvisor_container_name }}
     restart: unless-stopped
-    privileged: true
+    cap_add:
+      - SYSLOG
     devices:
       - /dev/kmsg
     volumes:
       - /:/rootfs:ro
-      - /var/run:/var/run:rw
+      - /var/run:/var/run:ro
       - /sys:/sys:ro
       - /var/lib/docker:/var/lib/docker:ro
       - /dev/disk:/dev/disk:ro
