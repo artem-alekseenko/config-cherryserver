@@ -2,6 +2,8 @@
 .env.example
 !.env.example
 
+debug.log
+
 # Local Python virtual environment
 .venv/
 
