@@ -40,8 +40,6 @@ jobs:
   lint:
     name: Run ansible-lint
     runs-on: ubuntu-latest
-    environment:
-      name: production
 
     env:
       ANSIBLE_CONFIG: ansible.cfg
@@ -70,20 +68,13 @@ jobs:
             -r requirements.yml \
             -p ansible/collections
 
-      - name: Validate required secrets
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-
-          test -n "${{ secrets.ANSIBLE_VAULT_PASSWORD }}"
-
-      - name: Prepare Vault password file
+      - name: Prepare placeholder Vault password file
         shell: bash
         run: |
           set -Eeuo pipefail
 
           install -m 700 -d "$HOME/.config/ansible"
-          printf '%s' "${{ secrets.ANSIBLE_VAULT_PASSWORD }}" > "$HOME/.config/ansible/config-cherryserver.vault_pass"
+          printf '%s' 'ansible-lint-placeholder' > "$HOME/.config/ansible/config-cherryserver.vault_pass"
           chmod 600 "$HOME/.config/ansible/config-cherryserver.vault_pass"
 
       - name: Run ansible-lint
