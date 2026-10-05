@@ -19,6 +19,7 @@
     create_home: "{{ item.create_home | default(true) }}"
     groups: "{{ item.groups | default(omit) }}"
     append: "{{ item.append_groups | default(true) }}"
+    password_lock: true
     state: present
   loop: "{{ managed_users }}"
 
