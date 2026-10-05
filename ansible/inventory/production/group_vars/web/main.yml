@@ -42,7 +42,9 @@ managed_users:
     comment: Application deploy user (by GitHub Actions)
     groups:
       - users
-    append_groups: true
+    # Keep supplementary groups exact: in particular, revoke any stale
+    # membership in the root-equivalent docker group.
+    append_groups: false
     shell: /bin/bash
     create_home: true
     sudo_nopasswd: false
@@ -61,9 +63,6 @@ docker_packages:
 
 docker_service_name: docker
 docker_repo_enabled: true
-docker_manage_users: true
-docker_users:
-  - github-actions-user
 
 app_directories:
   - path: /srv/apps
