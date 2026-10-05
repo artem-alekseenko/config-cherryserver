@@ -22,6 +22,11 @@ monitoring_domain: grafana.example.com
 
 monitoring_grafana_bind_host: 127.0.0.1
 monitoring_grafana_port: 3000
+# Grafana uses this password only when it creates the initial admin account.
+# Reset an existing account separately when rotating the Vault value.
+monitoring_grafana_admin_user: admin
+monitoring_grafana_admin_password_file: "{{ monitoring_env_dir }}/grafana_admin_password"
+monitoring_grafana_admin_password_container_file: /run/secrets/grafana_admin_password
 
 monitoring_prometheus_port: 9090
 monitoring_blackbox_exporter_port: 9115

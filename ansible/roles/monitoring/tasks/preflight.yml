@@ -25,6 +25,18 @@
       ansible/inventory/production/group_vars/web/versions.yml.
     success_msg: Monitoring Docker image variables are configured.
 
+- name: Monitoring | Assert Grafana admin credentials are configured
+  ansible.builtin.assert:
+    that:
+      - (monitoring_grafana_admin_user | string | length) > 0
+      - (vault_monitoring_grafana_admin_password | default('') | string | length) >= 16
+      - (vault_monitoring_grafana_admin_password | default('') | string) != 'admin'
+    fail_msg: >-
+      Grafana admin credentials are not securely configured. Define
+      vault_monitoring_grafana_admin_password in the host Vault with a
+      non-default password of at least 16 characters.
+    success_msg: Grafana admin credentials are configured.
+
 - name: Monitoring | Assert alert thresholds are valid
   ansible.builtin.assert:
     that:

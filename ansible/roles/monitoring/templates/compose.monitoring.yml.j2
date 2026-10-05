@@ -31,6 +31,8 @@ services:
     restart: unless-stopped
     env_file:
       - {{ monitoring_env_file }}
+    secrets:
+      - grafana_admin_password
     ports:
       - "{{ monitoring_grafana_bind_host }}:{{ monitoring_grafana_port }}:3000"
     volumes:
@@ -91,3 +93,7 @@ networks:
 volumes:
   prometheus-data:
   grafana-data:
+
+secrets:
+  grafana_admin_password:
+    file: {{ monitoring_grafana_admin_password_file }}
