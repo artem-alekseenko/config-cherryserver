@@ -10,8 +10,48 @@ ssh_hardening_password_authentication: "no"
 ssh_hardening_kbd_interactive_authentication: "no"
 ssh_hardening_pubkey_authentication: "yes"
 ssh_hardening_permit_empty_passwords: "no"
+ssh_hardening_authentication_methods: publickey
 ssh_hardening_max_auth_tries: 3
 ssh_hardening_login_grace_time: 30
+ssh_hardening_log_level: VERBOSE
+
+# Keep these empty when the role is reused without an SSH access allowlist.
+# Production inventory should explicitly set at least one of them.
+ssh_hardening_allow_users: []
+ssh_hardening_allow_groups: []
+
+# Modern policy for the OpenSSH 9.6 server shipped with Ubuntu 24.04.
+# The template is validated by the target sshd before it is installed.
+ssh_hardening_ciphers:
+  - chacha20-poly1305@openssh.com
+  - aes256-gcm@openssh.com
+  - aes128-gcm@openssh.com
+  - aes256-ctr
+  - aes192-ctr
+  - aes128-ctr
+
+ssh_hardening_kex_algorithms:
+  - sntrup761x25519-sha512@openssh.com
+  - curve25519-sha256
+  - curve25519-sha256@libssh.org
+  - diffie-hellman-group18-sha512
+  - diffie-hellman-group16-sha512
+  - diffie-hellman-group14-sha256
+
+ssh_hardening_macs:
+  - hmac-sha2-512-etm@openssh.com
+  - hmac-sha2-256-etm@openssh.com
+  - umac-128-etm@openssh.com
+  - hmac-sha2-512
+  - hmac-sha2-256
+  - umac-128@openssh.com
+
+ssh_hardening_x11_forwarding: "no"
+ssh_hardening_allow_agent_forwarding: "no"
+ssh_hardening_allow_tcp_forwarding: "no"
+ssh_hardening_allow_streamlocal_forwarding: "no"
+ssh_hardening_gateway_ports: "no"
+ssh_hardening_permit_tunnel: "no"
 
 ssh_hardening_fail2ban_enabled: true
 ssh_hardening_fail2ban_package: fail2ban

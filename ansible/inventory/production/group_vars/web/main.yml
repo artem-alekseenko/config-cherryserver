@@ -49,6 +49,9 @@ managed_users:
     authorized_keys:
       - 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIubLKjQ765JLKmvh6GS4iidh7sQJ88j/J5vHkGz7dZK github-action@cherryserver'
 
+# Only accounts managed above are permitted to authenticate over SSH.
+ssh_hardening_allow_users: "{{ managed_users | map(attribute='name') | list }}"
+
 docker_packages:
   - containerd.io
   - docker-ce

@@ -4,5 +4,25 @@ PasswordAuthentication {{ ssh_hardening_password_authentication }}
 KbdInteractiveAuthentication {{ ssh_hardening_kbd_interactive_authentication }}
 PubkeyAuthentication {{ ssh_hardening_pubkey_authentication }}
 PermitEmptyPasswords {{ ssh_hardening_permit_empty_passwords }}
+AuthenticationMethods {{ ssh_hardening_authentication_methods }}
 MaxAuthTries {{ ssh_hardening_max_auth_tries }}
 LoginGraceTime {{ ssh_hardening_login_grace_time }}
+LogLevel {{ ssh_hardening_log_level }}
+
+{% if ssh_hardening_allow_users | length > 0 %}
+AllowUsers {{ ssh_hardening_allow_users | join(' ') }}
+{% endif %}
+{% if ssh_hardening_allow_groups | length > 0 %}
+AllowGroups {{ ssh_hardening_allow_groups | join(' ') }}
+{% endif %}
+
+Ciphers {{ ssh_hardening_ciphers | join(',') }}
+KexAlgorithms {{ ssh_hardening_kex_algorithms | join(',') }}
+MACs {{ ssh_hardening_macs | join(',') }}
+
+X11Forwarding {{ ssh_hardening_x11_forwarding }}
+AllowAgentForwarding {{ ssh_hardening_allow_agent_forwarding }}
+AllowTcpForwarding {{ ssh_hardening_allow_tcp_forwarding }}
+AllowStreamLocalForwarding {{ ssh_hardening_allow_streamlocal_forwarding }}
+GatewayPorts {{ ssh_hardening_gateway_ports }}
+PermitTunnel {{ ssh_hardening_permit_tunnel }}
