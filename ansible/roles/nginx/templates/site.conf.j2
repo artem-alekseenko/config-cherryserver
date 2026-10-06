@@ -3,6 +3,7 @@ server {
     listen 80;
     listen [::]:80;
     server_name {{ nginx_server_names | join(' ') }};
+    server_tokens off;
 
     location ^~ /.well-known/acme-challenge/ {
         root {{ certbot_webroot_path }};
@@ -16,6 +17,7 @@ server {
 
 server {
     server_name {{ nginx_server_names | join(' ') }};
+    server_tokens off;
 
     listen 443 ssl;
     listen [::]:443 ssl ipv6only=on;
@@ -38,6 +40,9 @@ server {
 {% if nginx_hsts_enabled | bool %}
     add_header Strict-Transport-Security "{{ nginx_hsts_value }}" always;
 {% endif %}
+    add_header Content-Security-Policy "{{ nginx_content_security_policy }}" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Referrer-Policy "{{ nginx_referrer_policy }}" always;
 
     location / {
         proxy_pass http://{{ nginx_backend_host }}:{{ nginx_backend_port }};
@@ -59,6 +64,11 @@ server {
     listen 80;
     listen [::]:80;
     server_name {{ nginx_server_names | join(' ') }};
+    server_tokens off;
+
+    add_header Content-Security-Policy "{{ nginx_content_security_policy }}" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Referrer-Policy "{{ nginx_referrer_policy }}" always;
 
     location ^~ /.well-known/acme-challenge/ {
         root {{ certbot_webroot_path }};
