@@ -143,3 +143,105 @@ monitoring_basic_auth_username: admin
 monitoring_alerting_contact_point_name: telegram-cherryserver-production
 monitoring_alerting_folder_name: Cherryserver Alerts
 monitoring_alerting_rule_group_name: cherryserver-production
+
+# Lewo production preparation. This switch is deliberately false in committed
+# inventory. site.yml performs no Lewo host mutation while it is false.
+lewo_deployment_enabled: false
+lewo_release_approved: false
+lewo_rollback_approved: false
+lewo_migrations_backward_compatible: false
+lewo_domain: lewo.app
+lewo_www_domain: www.lewo.app
+lewo_canonical_origin: https://lewo.app
+lewo_email_link_callback_url: https://lewo.app/auth/email-link
+lewo_firebase_project_id: lewo-bf6da
+lewo_app_root: /srv/apps/lewo
+lewo_app_bind_host: 127.0.0.1
+lewo_app_bind_port: 18080
+lewo_docker_network_name: lewo-production
+lewo_docker_network_subnet: 172.20.0.0/24
+lewo_docker_network_gateway: 172.20.0.1
+# Docker's fixed bridge gateway is the socket peer observed by the container
+# when host nginx reaches the loopback-only published port.
+lewo_trusted_proxy_peer: 172.20.0.1
+lewo_replica_count: 1
+lewo_database_max_connections: 25
+
+# Pullable application digest is an owner prerequisite. The placeholder is
+# safe to render while disabled and is rejected before any enabled release.
+lewo_app_image: "registry/name@sha256:<64-lowercase-hex>"
+lewo_catalogue_version: 1
+lewo_catalogue_digest: 600bd8935c75057b72be7cc41d62a959018cf3a2a1f9d0f42e0d350cc7fc9d08
+lewo_catalogue_variant_count: 14
+lewo_product_mode: guided-only
+lewo_experiment_status: draft
+
+# Single source for application, stores and backup policy.
+lewo_retention:
+  application_logs_days: 60
+  traces_days: 14
+  onboarding_analytics_days: 90
+  security_audit_days: 365
+  active_store_deletion_days: 30
+  backup_deletion_days: 90
+  deleted_identity_non_rebinding_days: 180
+  previous_contract_support_days: 180
+  screen_document_cache_hours: 24
+  operation_validity_days: 7
+
+# Explicit, finite ingress bounds sized for 25 approved concurrent sessions.
+# 10 new connections/s permits a 25-session ramp without allowing an
+# unbounded post-restart socket burst; it remains an acceptance hypothesis.
+lewo_proxy_limits:
+  public_connections: 256
+  per_client_connections: 32
+  connection_rate_per_second: 10
+  connection_rate_burst: 20
+  upstream_connections: 64
+  keepalive_timeout_seconds: 30
+  client_header_timeout_seconds: 10
+  client_body_timeout_seconds: 10
+  send_timeout_seconds: 15
+  proxy_connect_timeout_seconds: 5
+  proxy_read_timeout_seconds: 15
+  proxy_send_timeout_seconds: 15
+
+# Certificate issuance and TLS publication are separate operator-controlled
+# steps. The existing lineage is unchanged; Lewo is an independent lineage.
+certbot_certificates:
+  - cert_name: last.international
+    domains:
+      - last.international
+      - www.last.international
+      - grafana.last.international
+    issuance_enabled: true
+  - cert_name: lewo.app
+    domains:
+      - lewo.app
+      - www.lewo.app
+    issuance_enabled: false
+
+lewo_tls_enabled: false
+lewo_certificate_name: lewo.app
+lewo_backup_schedule: "*-*-* 02:17:00 UTC"
+lewo_restore_drill_schedule: "*-01,04,07,10-15 04:17:00 UTC"
+lewo_backup_rpo_hours: 24
+lewo_restore_rto_hours: 4
+
+# Fill only from observed production-candidate Collector output. Empty values
+# intentionally close release rather than guessing application metric names.
+monitoring_lewo_verified_expressions:
+  identity_mapping_conflict: ""
+  synchronization_failures: ""
+  fallback_error_ratio: ""
+  object_store_errors: ""
+
+# Firebase Auth endpoints required by password, Email Link, and Google popup /
+# redirect flows. Browser validation is still an owner acceptance prerequisite.
+lewo_csp_connect_sources:
+  - https://identitytoolkit.googleapis.com
+  - https://securetoken.googleapis.com
+  - https://www.googleapis.com
+lewo_csp_frame_sources:
+  - https://lewo-bf6da.firebaseapp.com
+  - https://accounts.google.com

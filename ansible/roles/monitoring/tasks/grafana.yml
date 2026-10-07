@@ -25,6 +25,16 @@
     group: root
     mode: "0644"
 
+- name: Monitoring | Render Lewo Loki and Tempo datasources
+  ansible.builtin.template:
+    src: grafana-datasources-lewo.yml.j2
+    dest: "{{ monitoring_grafana_datasources_dir }}/lewo.yml"
+    owner: root
+    group: root
+    mode: "0644"
+  when: monitoring_lewo_enabled | bool
+  notify: restart grafana
+
 - name: Monitoring | Render Grafana dashboards provisioning
   ansible.builtin.template:
     src: grafana-dashboards.yml.j2
@@ -80,4 +90,16 @@
     group: root
     mode: "0644"
   when: monitoring_grafana_alerting_enabled | bool
+  notify: restart grafana
+
+- name: Monitoring | Render verified Lewo alert rules
+  ansible.builtin.template:
+    src: grafana-alert-rules-lewo.yml.j2
+    dest: "{{ monitoring_grafana_alerting_provisioning_dir }}/lewo-alert-rules.yml"
+    owner: root
+    group: root
+    mode: "0644"
+  when:
+    - monitoring_grafana_alerting_enabled | bool
+    - monitoring_lewo_enabled | bool
   notify: restart grafana

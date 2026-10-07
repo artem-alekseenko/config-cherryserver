@@ -100,3 +100,21 @@ monitoring_basic_auth_htpasswd_owner: root
 monitoring_basic_auth_htpasswd_group: "{{ nginx_worker_group | default('www-data') }}"
 monitoring_basic_auth_htpasswd_mode: "0640"
 monitoring_alerting_uid_prefix: external
+
+# Lewo targets are prepared here but activated only with the separately
+# approved Lewo release.
+monitoring_lewo_enabled: "{{ lewo_deployment_enabled | default(false) }}"
+monitoring_lewo_live_url: https://lewo.app/live
+monitoring_lewo_ready_url: https://lewo.app/ready
+monitoring_lewo_collector_target: otel-collector:8889
+monitoring_lewo_loki_target: loki:3100
+monitoring_lewo_tempo_target: tempo:3200
+
+# These four expressions must be copied from observed Collector/Prometheus
+# output during authorized acceptance; empty values close the release gate and
+# avoid inventing application metric names.
+monitoring_lewo_verified_expressions:
+  identity_mapping_conflict: ""
+  synchronization_failures: ""
+  fallback_error_ratio: ""
+  object_store_errors: ""

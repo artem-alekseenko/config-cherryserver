@@ -7,3 +7,12 @@
     group: root
     mode: "0644"
   notify: restart prometheus
+
+- name: Monitoring | Render strict blackbox probe configuration
+  ansible.builtin.template:
+    src: blackbox.yml.j2
+    dest: "{{ monitoring_prometheus_dir }}/blackbox.yml"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: restart prometheus

@@ -1,0 +1,15 @@
+---
+- name: Validate and reload lewo nginx
+  ansible.builtin.command:
+    argv: [nginx, -t]
+  changed_when: true
+  notify: Reload lewo nginx
+
+- name: Reload lewo nginx
+  ansible.builtin.service:
+    name: nginx
+    state: reloaded
+
+- name: Reload systemd for lewo
+  ansible.builtin.systemd_service:
+    daemon_reload: true

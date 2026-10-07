@@ -1,0 +1,229 @@
+---
+name: lewo-production
+
+x-app: &app
+  image: "${LEWO_APP_IMAGE:?immutable application image is required}"
+  user: "65532:65532"
+  read_only: true
+  tmpfs:
+    - /tmp:size=32m,mode=1777
+  networks: [lewo]
+  security_opt:
+    - no-new-privileges:true
+  cap_drop: [ALL]
+
+services:
+  postgres:
+    image: {{ lewo_postgres_image }}
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: lewo_migrate
+      POSTGRES_DB: lewo
+      POSTGRES_PASSWORD: "${LEWO_POSTGRES_PASSWORD:?migration password is required}"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    networks: [lewo]
+    expose: ["5432"]
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U lewo_migrate -d lewo]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  migrate:
+    <<: *app
+    restart: "no"
+    entrypoint: [/app/migrate]
+    environment:
+      LEWO_DATABASE_MIGRATION_URL: "postgres://lewo_migrate:${LEWO_POSTGRES_PASSWORD}@postgres:5432/lewo"
+    depends_on:
+      postgres: {condition: service_healthy}
+
+  login-roles:
+    image: {{ lewo_postgres_image }}
+    restart: "no"
+    read_only: true
+    tmpfs: [/tmp]
+    environment:
+      PGHOST: postgres
+      PGUSER: lewo_migrate
+      PGDATABASE: lewo
+      PGPASSWORD: "${LEWO_POSTGRES_PASSWORD}"
+      LEWO_ACCOUNT_POLICY_PASSWORD: "${LEWO_ACCOUNT_POLICY_PASSWORD}"
+      LEWO_IDENTITY_ACCESS_PASSWORD: "${LEWO_IDENTITY_ACCESS_PASSWORD}"
+      LEWO_LANGUAGE_PROFILE_PASSWORD: "${LEWO_LANGUAGE_PROFILE_PASSWORD}"
+      LEWO_ONBOARDING_PASSWORD: "${LEWO_ONBOARDING_PASSWORD}"
+      LEWO_CATALOGUE_PUBLISH_PASSWORD: "${LEWO_CATALOGUE_PUBLISH_PASSWORD}"
+    volumes:
+      - {{ lewo_app_root }}/scripts/grant-login-roles.sh:/grant-login-roles.sh:ro
+    entrypoint: [/bin/sh, /grant-login-roles.sh]
+    networks: [lewo]
+    depends_on:
+      postgres: {condition: service_healthy}
+      migrate: {condition: service_completed_successfully}
+
+  catalogue-import:
+    <<: *app
+    restart: "no"
+    entrypoint: [/app/import_catalogue]
+    environment:
+      LEWO_DATABASE_CATALOGUE_PUBLISH_URL: "postgres://lewo_catalogue_publisher_login:${LEWO_CATALOGUE_PUBLISH_PASSWORD}@postgres:5432/lewo"
+      LEWO_MIGRATE_BIN: /app/migrate
+      LEWO_IMPORT_CATALOGUE_BIN: /app/import_catalogue
+    depends_on:
+      postgres: {condition: service_healthy}
+      migrate: {condition: service_completed_successfully}
+      login-roles: {condition: service_completed_successfully}
+
+  release-state:
+    image: {{ lewo_postgres_image }}
+    restart: "no"
+    read_only: true
+    tmpfs: [/tmp]
+    environment:
+      PGHOST: postgres
+      PGUSER: lewo_migrate
+      PGDATABASE: lewo
+      PGPASSWORD: "${LEWO_POSTGRES_PASSWORD}"
+      LEWO_EXPECTED_CATALOGUE_VERSION: "{{ lewo_catalogue_version }}"
+      LEWO_EXPECTED_CATALOGUE_DIGEST: "{{ lewo_catalogue_digest }}"
+      LEWO_EXPECTED_CATALOGUE_VARIANT_COUNT: "{{ lewo_catalogue_variant_count }}"
+      LEWO_EXPECTED_EXPERIMENT_STATUS: "{{ lewo_experiment_status }}"
+    volumes:
+      - {{ lewo_app_root }}/scripts/verify-release-state.sh:/verify-release-state.sh:ro
+    entrypoint: [/bin/sh, /verify-release-state.sh]
+    networks: [lewo]
+    depends_on:
+      catalogue-import: {condition: service_completed_successfully}
+
+  tempo:
+    image: {{ lewo_tempo_image }}
+    restart: unless-stopped
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    command: [-config.file=/etc/tempo.yml, -config.expand-env=true]
+    environment:
+      S3_ENDPOINT: "${LEWO_S3_ENDPOINT}"
+      S3_REGION: "${LEWO_S3_REGION}"
+      S3_ACCESS_KEY: "${LEWO_TEMPO_S3_ACCESS_KEY}"
+      S3_SECRET_KEY: "${LEWO_TEMPO_S3_SECRET_KEY}"
+      S3_TEMPO_BUCKET: "${LEWO_S3_TEMPO_BUCKET}"
+    volumes:
+      - {{ lewo_app_root }}/config/tempo.yml:/etc/tempo.yml:ro
+    networks:
+      lewo: {}
+      monitoring: {}
+    expose: ["4318", "3200"]
+
+  loki:
+    image: {{ lewo_loki_image }}
+    restart: unless-stopped
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    command: [-config.file=/etc/loki.yml, -config.expand-env=true]
+    environment:
+      S3_ENDPOINT: "${LEWO_S3_ENDPOINT}"
+      S3_REGION: "${LEWO_S3_REGION}"
+      S3_ACCESS_KEY: "${LEWO_LOKI_S3_ACCESS_KEY}"
+      S3_SECRET_KEY: "${LEWO_LOKI_S3_SECRET_KEY}"
+      S3_LOKI_BUCKET: "${LEWO_S3_LOKI_BUCKET}"
+    volumes:
+      - {{ lewo_app_root }}/config/loki.yml:/etc/loki.yml:ro
+    networks:
+      lewo: {}
+      monitoring: {}
+    expose: ["3100"]
+
+  otel-collector:
+    image: {{ lewo_otel_collector_image }}
+    restart: unless-stopped
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    command: [--config=/etc/otelcol/config.yml]
+    volumes:
+      - {{ lewo_app_root }}/config/otel-collector.yml:/etc/otelcol/config.yml:ro
+    networks:
+      lewo: {}
+      monitoring: {}
+    expose: ["4318", "8889"]
+    depends_on:
+      tempo: {condition: service_started}
+
+  alloy:
+    image: {{ lewo_alloy_image }}
+    restart: unless-stopped
+    user: "0:0"
+    read_only: true
+    tmpfs: [/tmp]
+    command: [run, /etc/alloy/config.alloy, --storage.path=/tmp/alloy]
+    volumes:
+      - {{ lewo_app_root }}/config/config.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks: [lewo]
+    depends_on:
+      loki: {condition: service_started}
+
+  app:
+    <<: *app
+    restart: unless-stopped
+    environment:
+      LEWO_HTTP_BIND_ADDR: 0.0.0.0:8080
+      LEWO_STATIC_ASSETS_ROOT: /var/lewo/web/dist
+      LEWO_OTEL_OTLP_ENDPOINT: http://otel-collector:4318
+      LEWO_FIREBASE_PROJECT_ID: {{ lewo_firebase_project_id }}
+      LEWO_CANONICAL_ORIGIN: {{ lewo_canonical_origin }}
+      LEWO_EMAIL_LINK_CALLBACK_URL: {{ lewo_email_link_callback_url }}
+      LEWO_TRUSTED_PROXY_PEER: {{ lewo_trusted_proxy_peer }}
+      LEWO_CATALOGUE_ACTIVATION_REQUIRED: "true"
+      LEWO_KEY_DELETED_IDENTITY_HMAC_PATH: /run/lewo/keys/deleted-identity.hmac
+      LEWO_KEY_OPERATION_DIGEST_HMAC_PATH: /run/lewo/keys/operation-digest.hmac
+      LEWO_KEY_EVENT_DIGEST_HMAC_PATH: /run/lewo/keys/event-digest.hmac
+      LEWO_KEY_TIMING_ANCHOR_HMAC_PATH: /run/lewo/keys/timing-anchor.hmac
+      LEWO_DATABASE_ACCOUNT_POLICY_URL: "postgres://lewo_account_policy_login:${LEWO_ACCOUNT_POLICY_PASSWORD}@postgres:5432/lewo"
+      LEWO_DATABASE_IDENTITY_ACCESS_URL: "postgres://lewo_identity_access_login:${LEWO_IDENTITY_ACCESS_PASSWORD}@postgres:5432/lewo"
+      LEWO_DATABASE_LANGUAGE_PROFILE_URL: "postgres://lewo_language_profile_login:${LEWO_LANGUAGE_PROFILE_PASSWORD}@postgres:5432/lewo"
+      LEWO_DATABASE_ONBOARDING_URL: "postgres://lewo_onboarding_login:${LEWO_ONBOARDING_PASSWORD}@postgres:5432/lewo"
+      LEWO_DATABASE_MAX_CONNECTIONS: "{{ lewo_database_max_connections }}"
+      LEWO_RETENTION_LOG_DAYS: "{{ lewo_retention.application_logs_days }}"
+      LEWO_RETENTION_TRACE_DAYS: "{{ lewo_retention.traces_days }}"
+      LEWO_RETENTION_ONBOARDING_ANALYTICS_DAYS: "{{ lewo_retention.onboarding_analytics_days }}"
+      LEWO_RETENTION_SECURITY_AUDIT_DAYS: "{{ lewo_retention.security_audit_days }}"
+      LEWO_RETENTION_ACTIVE_STORE_DELETION_DAYS: "{{ lewo_retention.active_store_deletion_days }}"
+      LEWO_RETENTION_BACKUP_DELETION_DAYS: "{{ lewo_retention.backup_deletion_days }}"
+      LEWO_RETENTION_DELETED_IDENTITY_NON_REBINDING_DAYS: "{{ lewo_retention.deleted_identity_non_rebinding_days }}"
+      LEWO_RETENTION_PREVIOUS_CONTRACT_MAJOR_SUPPORT_DAYS: "{{ lewo_retention.previous_contract_support_days }}"
+      LEWO_RETENTION_SCREEN_DOCUMENT_CACHE_HOURS: "{{ lewo_retention.screen_document_cache_hours }}"
+      LEWO_RETENTION_OPERATION_VALIDITY_DAYS: "{{ lewo_retention.operation_validity_days }}"
+    volumes:
+      - {{ lewo_app_root }}/secrets/deleted-identity.hmac:/run/lewo/keys/deleted-identity.hmac:ro
+      - {{ lewo_app_root }}/secrets/operation-digest.hmac:/run/lewo/keys/operation-digest.hmac:ro
+      - {{ lewo_app_root }}/secrets/event-digest.hmac:/run/lewo/keys/event-digest.hmac:ro
+      - {{ lewo_app_root }}/secrets/timing-anchor.hmac:/run/lewo/keys/timing-anchor.hmac:ro
+    ports:
+      - "{{ lewo_app_bind_host }}:{{ lewo_app_bind_port }}:8080"
+    depends_on:
+      postgres: {condition: service_healthy}
+      migrate: {condition: service_completed_successfully}
+      login-roles: {condition: service_completed_successfully}
+      catalogue-import: {condition: service_completed_successfully}
+      release-state: {condition: service_completed_successfully}
+      otel-collector: {condition: service_started}
+
+networks:
+  lewo:
+    name: {{ lewo_docker_network_name }}
+    ipam:
+      config:
+        - subnet: {{ lewo_docker_network_subnet }}
+          gateway: {{ lewo_docker_network_gateway }}
+  monitoring:
+    name: {{ monitoring_docker_network_name }}
+    external: true
+
+volumes:
+  postgres-data:
+    name: lewo-production-postgres-data

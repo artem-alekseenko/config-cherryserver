@@ -1,0 +1,33 @@
+# HTTP-only ACME bootstrap. It intentionally references no TLS files and does
+# not expose the application before a separately authorized TLS release.
+server {
+    listen 80;
+    listen [::]:80;
+    server_name {{ lewo_domain }};
+    server_tokens off;
+
+    location ^~ /.well-known/acme-challenge/ {
+        root {{ certbot_webroot_path }};
+        default_type text/plain;
+    }
+
+    location / {
+        return 503;
+    }
+}
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name {{ lewo_www_domain }};
+    server_tokens off;
+
+    location ^~ /.well-known/acme-challenge/ {
+        root {{ certbot_webroot_path }};
+        default_type text/plain;
+    }
+
+    location / {
+        return 503;
+    }
+}

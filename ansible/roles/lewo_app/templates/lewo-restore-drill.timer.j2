@@ -1,0 +1,11 @@
+[Unit]
+Description=Quarterly Lewo isolated restore drill schedule
+
+[Timer]
+OnCalendar={{ lewo_restore_drill_schedule }}
+Persistent=true
+RandomizedDelaySec=30m
+Unit=lewo-restore-drill.service
+
+[Install]
+WantedBy=timers.target

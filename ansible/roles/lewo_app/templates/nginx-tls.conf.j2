@@ -1,0 +1,111 @@
+# Dedicated Lewo zones do not affect last.international or Grafana.
+map $remote_addr $lewo_forwarded_for {
+    ~^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ "for=$remote_addr";
+    ~^[0-9A-Fa-f:]+$                     "for=\"[$remote_addr]\"";
+}
+limit_conn_zone $server_name zone=lewo_public:1m;
+limit_conn_zone $binary_remote_addr zone=lewo_per_client:10m;
+limit_req_zone $binary_remote_addr zone=lewo_connection_rate:10m rate={{ lewo_proxy_limits.connection_rate_per_second }}r/s;
+
+upstream lewo_application {
+    zone lewo_application 64k;
+    server {{ lewo_app_bind_host }}:{{ lewo_app_bind_port }} max_conns={{ lewo_proxy_limits.upstream_connections }};
+    keepalive {{ lewo_proxy_limits.upstream_connections }};
+}
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name {{ lewo_domain }};
+    server_tokens off;
+    location ^~ /.well-known/acme-challenge/ {
+        root {{ certbot_webroot_path }};
+        default_type text/plain;
+    }
+    location / { return 301 {{ lewo_canonical_origin }}$request_uri; }
+}
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name {{ lewo_www_domain }};
+    server_tokens off;
+    location ^~ /.well-known/acme-challenge/ {
+        root {{ certbot_webroot_path }};
+        default_type text/plain;
+    }
+    location / { return 308 {{ lewo_canonical_origin }}$request_uri; }
+}
+
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
+    server_name {{ lewo_domain }};
+    server_tokens off;
+
+    ssl_certificate /etc/letsencrypt/live/{{ lewo_certificate_name }}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/{{ lewo_certificate_name }}/privkey.pem;
+    include {{ nginx_ssl_options_include }};
+    ssl_dhparam {{ nginx_ssl_dhparam }};
+
+    client_max_body_size 64k;
+    client_header_buffer_size 4k;
+    large_client_header_buffers 4 32k;
+    client_header_timeout {{ lewo_proxy_limits.client_header_timeout_seconds }}s;
+    client_body_timeout {{ lewo_proxy_limits.client_body_timeout_seconds }}s;
+    keepalive_timeout {{ lewo_proxy_limits.keepalive_timeout_seconds }}s;
+    send_timeout {{ lewo_proxy_limits.send_timeout_seconds }}s;
+    limit_conn lewo_public {{ lewo_proxy_limits.public_connections }};
+    limit_conn lewo_per_client {{ lewo_proxy_limits.per_client_connections }};
+    limit_conn_status 429;
+    limit_req zone=lewo_connection_rate burst={{ lewo_proxy_limits.connection_rate_burst }} nodelay;
+    limit_req_status 429;
+
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' {{ lewo_csp_connect_sources | join(' ') }}; frame-src {{ lewo_csp_frame_sources | join(' ') }}; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self' https://accounts.google.com" always;
+    add_header Cross-Origin-Opener-Policy "same-origin-allow-popups" always;
+    add_header Cross-Origin-Resource-Policy "same-origin" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header Strict-Transport-Security "max-age=31536000" always;
+
+    location / {
+        proxy_pass http://lewo_application;
+        proxy_http_version 1.1;
+        proxy_set_header Host "{{ lewo_domain }}";
+        proxy_set_header Forwarded "$lewo_forwarded_for;proto=https;host=\"{{ lewo_domain }}\"";
+        proxy_set_header X-Forwarded-For "";
+        proxy_set_header X-Forwarded-Proto "https";
+        proxy_set_header X-Forwarded-Host "{{ lewo_domain }}";
+        proxy_set_header X-Real-IP "";
+        proxy_set_header Connection "";
+        proxy_connect_timeout {{ lewo_proxy_limits.proxy_connect_timeout_seconds }}s;
+        proxy_read_timeout {{ lewo_proxy_limits.proxy_read_timeout_seconds }}s;
+        proxy_send_timeout {{ lewo_proxy_limits.proxy_send_timeout_seconds }}s;
+        proxy_request_buffering on;
+        proxy_buffering on;
+        proxy_buffer_size 16k;
+        proxy_buffers 8 32k;
+        proxy_busy_buffers_size 64k;
+        proxy_hide_header X-Powered-By;
+    }
+}
+
+# www is certificate-covered but never proxies to the application. $request_uri
+# preserves both the original path and query string on the canonical redirect.
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
+    server_name {{ lewo_www_domain }};
+    server_tokens off;
+
+    ssl_certificate /etc/letsencrypt/live/{{ lewo_certificate_name }}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/{{ lewo_certificate_name }}/privkey.pem;
+    include {{ nginx_ssl_options_include }};
+    ssl_dhparam {{ nginx_ssl_dhparam }};
+
+    return 308 {{ lewo_canonical_origin }}$request_uri;
+}

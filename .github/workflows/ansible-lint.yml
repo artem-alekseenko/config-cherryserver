@@ -16,6 +16,7 @@ on:
       - ".pre-commit-config.yaml"
       - ".github/workflows/ansible-lint.yml"
       - ".gitattributes"
+      - "docs/lewo-*.md"
   pull_request:
     paths:
       - "ansible/**"
@@ -28,6 +29,7 @@ on:
       - ".pre-commit-config.yaml"
       - ".github/workflows/ansible-lint.yml"
       - ".gitattributes"
+      - "docs/lewo-*.md"
 
 permissions:
   contents: read
@@ -88,6 +90,35 @@ jobs:
           set -e
 
           exit "$lint_rc"
+
+      - name: Run local syntax checks
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          for playbook in ansible/playbooks/*.yml ansible/tests/*.yml; do
+            if [[ "$playbook" == "ansible/tests/inventory.yml" ]]; then
+              continue
+            fi
+            uv run --locked ansible-playbook -i ansible/tests/inventory.yml --syntax-check "$playbook"
+          done
+
+      - name: Run disabled-role and rendered-template tests
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          uv run --locked ansible-playbook -i ansible/tests/inventory.yml ansible/tests/disabled.yml
+          uv run --locked ansible-playbook -i ansible/tests/inventory.yml ansible/tests/render-templates.yml
+
+      - name: Assert immutable release and scan repository for obvious secrets
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          grep -Eq 'lewo_deployment_enabled:[[:space:]]+false' ansible/inventory/production/group_vars/web/main.yml
+          grep -Eq 'lewo_app_image:.*@sha256:' ansible/inventory/production/group_vars/web/main.yml
+          if git grep -En '(BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY|AIza[0-9A-Za-z_-]{30,}|aws_secret_access_key[[:space:]]*=)' -- ':!ansible/inventory/production/host_vars/*/vault.yml'; then
+            echo 'Potential committed secret detected.' >&2
+            exit 1
+          fi
 
       - name: Write success summary
         if: success()

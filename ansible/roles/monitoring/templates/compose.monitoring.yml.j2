@@ -22,6 +22,10 @@ services:
     image: {{ monitoring_blackbox_exporter_image }}
     container_name: {{ monitoring_blackbox_exporter_container_name }}
     restart: unless-stopped
+    command:
+      - --config.file=/etc/blackbox/blackbox.yml
+    volumes:
+      - {{ monitoring_prometheus_dir }}/blackbox.yml:/etc/blackbox/blackbox.yml:ro
     networks:
       - {{ monitoring_docker_network_name }}
 
@@ -53,8 +57,10 @@ services:
     pid: host
     command:
       - --path.rootfs=/host
+      - --collector.textfile.directory=/textfile
     volumes:
       - /:/host:ro,rslave
+      - /var/lib/node_exporter/textfile_collector:/textfile:ro
 
   {{ monitoring_cadvisor_container_name }}:
     image: {{ monitoring_cadvisor_image }}

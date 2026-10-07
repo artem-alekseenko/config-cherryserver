@@ -6,6 +6,9 @@ certbot_packages:
 
 certbot_email: ""
 certbot_domains: []
+# Independent lineages. The legacy certbot_domains input remains supported and
+# is converted to one definition when this list is empty.
+certbot_certificates: []
 certbot_webroot_path: /var/www/certbot
 certbot_nginx_deploy_hook_path: /etc/letsencrypt/renewal-hooks/deploy/reload-nginx
 

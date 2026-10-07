@@ -13,5 +13,6 @@
     - role: ssh_hardening
     - role: nginx
     - role: certbot
+    - role: lewo_app
     - role: monitoring
     - role: unattended_upgrades

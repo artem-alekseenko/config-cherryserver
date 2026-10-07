@@ -1,0 +1,45 @@
+discovery.docker "lewo" {
+  host = "unix:///var/run/docker.sock"
+  filter {
+    name = "name"
+    values = ["lewo-production-app-1"]
+  }
+}
+discovery.relabel "lewo" {
+  targets = discovery.docker.lewo.targets
+  rule {
+    target_label = "service_name"
+    replacement = "lewo"
+  }
+}
+
+loki.source.docker "lewo" {
+  host = "unix:///var/run/docker.sock"
+  targets = discovery.relabel.lewo.output
+  forward_to = [loki.process.lewo.receiver]
+}
+
+loki.process "lewo" {
+  stage.json {
+    expressions = {
+      level = "level",
+      message = "message",
+    }
+  }
+  # Fail closed: discard any line containing prohibited credential, identity,
+  # language-selection, trust-material, or raw network fields/values.
+  stage.drop {
+    expression = "(?i)(authorization|bearer[[:space:]]|external_subject|selected_language|key_material|trust_material|client_ip|remote_addr|network_address)"
+    drop_counter_reason = "sensitive_field"
+  }
+  stage.labels {
+    values = {level = ""}
+  }
+  forward_to = [loki.write.lewo.receiver]
+}
+
+loki.write "lewo" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}

@@ -1,0 +1,569 @@
+---
+- name: Lewo | Install backup prerequisites
+  ansible.builtin.apt:
+    name:
+      - gnupg
+      - jq
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Lewo | Create isolated application directories
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ lewo_app_owner }}"
+    group: "{{ lewo_app_group }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - {path: "{{ lewo_app_root }}", mode: "0750"}
+    - {path: "{{ lewo_app_root }}/config", mode: "0750"}
+    - {path: "{{ lewo_app_root }}/secrets", mode: "0700"}
+    - {path: "{{ lewo_app_root }}/release", mode: "0750"}
+    - {path: "{{ lewo_app_root }}/scripts", mode: "0750"}
+    - {path: "{{ lewo_app_root }}/backup/reports", mode: "0750"}
+    - {path: "{{ lewo_app_root }}/restore/reports", mode: "0750"}
+    - {path: /var/lib/node_exporter/textfile_collector, mode: "0755"}
+
+- name: Lewo | Install purpose-separated HMAC and backup key files
+  ansible.builtin.copy:
+    content: "{{ lookup('vars', item.variable) }}"
+    dest: "{{ lewo_app_root }}/secrets/{{ item.file }}"
+    owner: root
+    group: root
+    mode: "0600"
+  loop:
+    - {variable: vault_lewo_hmac_deleted_identity, file: deleted-identity.hmac}
+    - {variable: vault_lewo_hmac_operation_digest, file: operation-digest.hmac}
+    - {variable: vault_lewo_hmac_event_digest, file: event-digest.hmac}
+    - {variable: vault_lewo_hmac_timing_anchor, file: timing-anchor.hmac}
+    - {variable: vault_lewo_backup_encryption_key, file: backup-encryption.key}
+  no_log: true
+
+- name: Lewo | Render secret runtime environment
+  ansible.builtin.template:
+    src: runtime.env.j2
+    dest: "{{ lewo_env_file }}"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+
+- name: Lewo | Render production configuration and lifecycle files
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  loop:
+    - {src: compose.yml.j2, dest: "{{ lewo_compose_file }}", mode: "0640"}
+    - {src: otel-collector.yml.j2, dest: "{{ lewo_app_root }}/config/otel-collector.yml", mode: "0644"}
+    - {src: alloy.alloy.j2, dest: "{{ lewo_app_root }}/config/config.alloy", mode: "0644"}
+    - {src: loki.yml.j2, dest: "{{ lewo_app_root }}/config/loki.yml", mode: "0644"}
+    - {src: tempo.yml.j2, dest: "{{ lewo_app_root }}/config/tempo.yml", mode: "0644"}
+    - {src: lewo.service.j2, dest: /etc/systemd/system/lewo.service, mode: "0644"}
+    - {src: lewo-backup.service.j2, dest: /etc/systemd/system/lewo-backup.service, mode: "0644"}
+    - {src: lewo-backup.timer.j2, dest: /etc/systemd/system/lewo-backup.timer, mode: "0644"}
+    - {src: lewo-restore-drill.service.j2, dest: /etc/systemd/system/lewo-restore-drill.service, mode: "0644"}
+    - {src: lewo-restore-drill.timer.j2, dest: /etc/systemd/system/lewo-restore-drill.timer, mode: "0644"}
+  notify: Reload systemd for lewo
+
+- name: Lewo | Install lifecycle scripts without embedded secrets
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "{{ lewo_app_root }}/scripts/{{ item }}"
+    owner: root
+    group: root
+    mode: "0750"
+  loop:
+    - grant-login-roles.sh
+    - verify-release-state.sh
+    - backup.sh
+    - restore-drill.sh
+
+- name: Lewo | Render HTTP bootstrap nginx configuration
+  ansible.builtin.template:
+    src: nginx-http-bootstrap.conf.j2
+    dest: "{{ lewo_nginx_site_file }}"
+    owner: root
+    group: root
+    mode: "0644"
+  when: not lewo_tls_enabled | bool
+  notify: Validate and reload lewo nginx
+
+- name: Lewo | Verify independent TLS files exist before rendering TLS server
+  ansible.builtin.stat:
+    path: "/etc/letsencrypt/live/{{ lewo_certificate_name }}/{{ item }}"
+  loop: [fullchain.pem, privkey.pem]
+  register: lewo_tls_files
+  when: lewo_tls_enabled | bool
+
+- name: Lewo | Refuse TLS publication before its independent lineage exists
+  ansible.builtin.assert:
+    that:
+      - lewo_tls_files.results | map(attribute='stat.exists') | min
+    fail_msg: >-
+      Lewo TLS files do not exist. Keep lewo_tls_enabled=false, publish the
+      HTTP-only ACME bootstrap, and obtain the independent lewo.app lineage first.
+  when: lewo_tls_enabled | bool
+
+- name: Lewo | Render bounded TLS nginx configuration
+  ansible.builtin.template:
+    src: nginx-tls.conf.j2
+    dest: "{{ lewo_nginx_site_file }}.candidate"
+    owner: root
+    group: root
+    mode: "0644"
+  when: lewo_tls_enabled | bool
+
+- name: Lewo | Enable HTTP-only bootstrap site
+  ansible.builtin.file:
+    src: "{{ lewo_nginx_site_file }}"
+    dest: "{{ lewo_nginx_enabled_file }}"
+    state: link
+  when: not lewo_tls_enabled | bool
+  notify: Validate and reload lewo nginx
+
+- name: Lewo | Validate Compose without printing interpolated secrets
+  ansible.builtin.command:
+    argv:
+      - docker
+      - compose
+      - --env-file
+      - "{{ lewo_env_file }}"
+      - --file
+      - "{{ lewo_compose_file }}"
+      - config
+      - --quiet
+  changed_when: false
+  no_log: true
+
+- name: Lewo | Authenticate to private registry without logging credentials
+  ansible.builtin.command:
+    argv:
+      - docker
+      - login
+      - "{{ lewo_registry_server }}"
+      - --username
+      - "{{ vault_lewo_registry_username }}"
+      - --password-stdin
+    stdin: "{{ vault_lewo_registry_password }}"
+  changed_when: true
+  no_log: true
+  when:
+    - vault_lewo_registry_username is defined
+    - vault_lewo_registry_password is defined
+    - lewo_registry_server | length > 0
+
+- name: Lewo | Pull exact immutable images
+  ansible.builtin.command:
+    argv:
+      - docker
+      - compose
+      - --env-file
+      - "{{ lewo_env_file }}"
+      - --file
+      - "{{ lewo_compose_file }}"
+      - pull
+  register: lewo_compose_pull
+  changed_when: "'Pulled' in (lewo_compose_pull.stdout ~ lewo_compose_pull.stderr)"
+  no_log: true
+
+- name: Lewo | Inspect immutable application image runtime user
+  ansible.builtin.command:
+    argv:
+      - docker
+      - image
+      - inspect
+      - --format
+      - "{% raw %}{{ .Config.User }}{% endraw %}"
+      - "{{ lewo_app_image }}"
+  register: lewo_image_user
+  changed_when: false
+
+- name: Lewo | Refuse image with an unexpected runtime user
+  ansible.builtin.assert:
+    that:
+      - lewo_image_user.stdout | trim in ['65532', '65532:65532']
+    fail_msg: The reviewed Lewo image must declare runtime user 65532:65532.
+
+- name: Lewo | List existing Docker networks for subnet collision check
+  ansible.builtin.command:
+    argv: [docker, network, ls, --quiet]
+  register: lewo_network_ids
+  changed_when: false
+
+- name: Lewo | Inspect existing Docker network subnets
+  ansible.builtin.command:
+    argv:
+      - docker
+      - network
+      - inspect
+      - --format
+      - "{% raw %}{{ .Name }}|{{ json .IPAM.Config }}{% endraw %}"
+      - "{{ item }}"
+  loop: "{{ lewo_network_ids.stdout_lines }}"
+  register: lewo_network_inspections
+  changed_when: false
+
+- name: Lewo | Refuse overlap with an unrelated Docker network
+  ansible.builtin.assert:
+    that:
+      - >-
+        lewo_network_inspections.results
+        | selectattr('stdout', 'search', lewo_docker_network_subnet)
+        | rejectattr('stdout', 'match', '^' ~ lewo_docker_network_name ~ '\\|')
+        | list
+        | length == 0
+    fail_msg: >-
+      The fixed Lewo subnet overlaps an existing unrelated Docker network;
+      select and review a different deterministic subnet before release.
+
+- name: Lewo | Inspect existing release metadata
+  ansible.builtin.stat:
+    path: "{{ lewo_release_metadata_file }}"
+  register: lewo_current_release
+
+- name: Lewo | Refuse first release when loopback application port is occupied
+  ansible.builtin.wait_for:
+    host: "{{ lewo_app_bind_host }}"
+    port: "{{ lewo_app_bind_port }}"
+    state: stopped
+    timeout: 1
+  when: not lewo_current_release.stat.exists
+
+- name: Lewo | Assert minimum host capacity before release
+  ansible.builtin.assert:
+    that:
+      - ansible_memfree_mb | int >= lewo_min_available_memory_mb | int
+      - >-
+        ansible_mounts
+        | selectattr('mount', 'equalto', '/')
+        | map(attribute='size_available')
+        | first
+        | int >= lewo_min_available_root_bytes | int
+    fail_msg: >-
+      Insufficient currently available memory or root filesystem space for the
+      reviewed one-replica Lewo topology; no release was started.
+
+- name: Lewo | Preserve previous release metadata before promotion
+  ansible.builtin.copy:
+    src: "{{ lewo_release_metadata_file }}"
+    dest: "{{ lewo_previous_release_metadata_file }}"
+    remote_src: true
+    owner: root
+    group: root
+    mode: "0640"
+  when: lewo_current_release.stat.exists
+
+- name: Lewo | Take pre-release encrypted backup for an existing release
+  ansible.builtin.systemd_service:
+    name: lewo-backup.service
+    state: started
+  when: lewo_current_release.stat.exists
+
+- name: Lewo | Record reviewed current and previous digest metadata
+  ansible.builtin.template:
+    src: release-metadata.json.j2
+    dest: "{{ lewo_release_metadata_file }}.candidate"
+    owner: root
+    group: root
+    mode: "0640"
+
+- name: Lewo | Inspect previously published nginx file
+  ansible.builtin.stat:
+    path: "{{ lewo_nginx_site_file }}"
+  register: lewo_previous_nginx
+  when: lewo_tls_enabled | bool
+
+- name: Lewo | Preserve previously published nginx file
+  ansible.builtin.copy:
+    src: "{{ lewo_nginx_site_file }}"
+    dest: "{{ lewo_nginx_site_file }}.previous"
+    remote_src: true
+    owner: root
+    group: root
+    mode: "0644"
+  when:
+    - lewo_tls_enabled | bool
+    - lewo_previous_nginx.stat.exists
+
+- name: Lewo | Start and verify candidate with bounded recovery
+  block:
+    - name: Lewo | Start one-replica topology without deleting volumes
+      ansible.builtin.systemd_service:
+        name: lewo.service
+        enabled: true
+        state: restarted
+
+    - name: Lewo | Await direct liveness with exact body
+      ansible.builtin.uri:
+        url: "http://{{ lewo_app_bind_host }}:{{ lewo_app_bind_port }}/live"
+        status_code: 200
+        return_content: true
+        follow_redirects: none
+      register: lewo_live_result
+      retries: 30
+      delay: 2
+      until:
+        - lewo_live_result.status == 200
+        - 'lewo_live_result.content | from_json == {"status": "live"}'
+
+    - name: Lewo | Await direct readiness with exact body
+      ansible.builtin.uri:
+        url: "http://{{ lewo_app_bind_host }}:{{ lewo_app_bind_port }}/ready"
+        status_code: 200
+        return_content: true
+        follow_redirects: none
+      register: lewo_ready_result
+      retries: 45
+      delay: 2
+      until:
+        - lewo_ready_result.status == 200
+        - 'lewo_ready_result.content | from_json == {"status": "ready"}'
+
+  rescue:
+    - name: Lewo | Read previous release for compatible automatic rollback
+      ansible.builtin.slurp:
+        src: "{{ lewo_previous_release_metadata_file }}"
+      register: lewo_failed_release_previous
+      when:
+        - lewo_current_release.stat.exists
+        - lewo_migrations_backward_compatible | bool
+
+    - name: Lewo | Resolve compatible previous immutable image
+      ansible.builtin.set_fact:
+        lewo_failed_release_previous_image: >-
+          {{ (lewo_failed_release_previous.content | b64decode | from_json).image }}
+      when:
+        - lewo_current_release.stat.exists
+        - lewo_migrations_backward_compatible | bool
+
+    - name: Lewo | Validate compatible previous immutable image
+      ansible.builtin.assert:
+        that:
+          - lewo_failed_release_previous_image is match('^[a-z0-9][a-z0-9._/-]+@sha256:[0-9a-f]{64}$')
+        fail_msg: Previous release metadata does not contain an immutable image.
+      when:
+        - lewo_current_release.stat.exists
+        - lewo_migrations_backward_compatible | bool
+
+    - name: Lewo | Restore compatible previous image in runtime environment
+      ansible.builtin.lineinfile:
+        path: "{{ lewo_env_file }}"
+        regexp: '^LEWO_APP_IMAGE='
+        line: "LEWO_APP_IMAGE={{ lewo_failed_release_previous_image }}"
+        mode: "0600"
+      no_log: true
+      when:
+        - lewo_current_release.stat.exists
+        - lewo_migrations_backward_compatible | bool
+
+    - name: Lewo | Recreate only the compatible previous application
+      ansible.builtin.command:
+        argv:
+          - docker
+          - compose
+          - --env-file
+          - "{{ lewo_env_file }}"
+          - --file
+          - "{{ lewo_compose_file }}"
+          - up
+          - --detach
+          - --no-deps
+          - app
+      changed_when: true
+      no_log: true
+      when:
+        - lewo_current_release.stat.exists
+        - lewo_migrations_backward_compatible | bool
+
+    - name: Lewo | Await compatible rollback readiness
+      ansible.builtin.uri:
+        url: "http://{{ lewo_app_bind_host }}:{{ lewo_app_bind_port }}/ready"
+        status_code: 200
+        return_content: true
+        follow_redirects: none
+      register: lewo_failed_release_rollback_ready
+      retries: 45
+      delay: 2
+      until:
+        - lewo_failed_release_rollback_ready.status == 200
+        - 'lewo_failed_release_rollback_ready.content | from_json == {"status": "ready"}'
+      when:
+        - lewo_current_release.stat.exists
+        - lewo_migrations_backward_compatible | bool
+
+    - name: Lewo | Record compatible automatic rollback
+      ansible.builtin.copy:
+        content: >-
+          {"schema_version":"lewo-rollback/1","status":"success",
+          "reason":"candidate-health-failed",
+          "image":"{{ lewo_failed_release_previous_image }}"}
+        dest: "{{ lewo_app_root }}/release/rollback-result.json"
+        owner: root
+        group: root
+        mode: "0640"
+      when:
+        - lewo_current_release.stat.exists
+        - lewo_migrations_backward_compatible | bool
+
+    - name: Lewo | Render maintenance write-pause for incompatible failure
+      ansible.builtin.template:
+        src: nginx-maintenance.conf.j2
+        dest: "{{ lewo_nginx_site_file }}.maintenance"
+        owner: root
+        group: root
+        mode: "0644"
+      when:
+        - not lewo_current_release.stat.exists or not lewo_migrations_backward_compatible | bool
+        - lewo_tls_enabled | bool
+
+    - name: Lewo | Publish maintenance write-pause without deleting volumes
+      ansible.builtin.copy:
+        src: "{{ lewo_nginx_site_file }}.maintenance"
+        dest: "{{ lewo_nginx_site_file }}"
+        remote_src: true
+        owner: root
+        group: root
+        mode: "0644"
+      when:
+        - not lewo_current_release.stat.exists or not lewo_migrations_backward_compatible | bool
+        - lewo_tls_enabled | bool
+
+    - name: Lewo | Validate maintenance nginx configuration
+      ansible.builtin.command:
+        argv: [nginx, -t]
+      changed_when: false
+      when:
+        - not lewo_current_release.stat.exists or not lewo_migrations_backward_compatible | bool
+        - lewo_tls_enabled | bool
+
+    - name: Lewo | Reload maintenance write-pause
+      ansible.builtin.service:
+        name: nginx
+        state: reloaded
+      when:
+        - not lewo_current_release.stat.exists or not lewo_migrations_backward_compatible | bool
+        - lewo_tls_enabled | bool
+
+    - name: Lewo | Stop failed release after recovery action
+      ansible.builtin.fail:
+        msg: >-
+          Candidate health failed. A compatible previous digest was restored
+          when permitted; otherwise maintenance/write-pause was entered. No
+          production volume was deleted. Review logs and rollback metadata.
+
+- name: Lewo | Publish tested TLS nginx candidate with restoration on failure
+  when: lewo_tls_enabled | bool
+  block:
+    - name: Lewo | Atomically install TLS nginx candidate
+      ansible.builtin.copy:
+        src: "{{ lewo_nginx_site_file }}.candidate"
+        dest: "{{ lewo_nginx_site_file }}"
+        remote_src: true
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Lewo | Enable tested TLS site after direct readiness
+      ansible.builtin.file:
+        src: "{{ lewo_nginx_site_file }}"
+        dest: "{{ lewo_nginx_enabled_file }}"
+        state: link
+
+    - name: Lewo | Validate complete nginx configuration before reload
+      ansible.builtin.command:
+        argv: [nginx, -t]
+      changed_when: false
+
+    - name: Lewo | Reload validated nginx configuration
+      ansible.builtin.service:
+        name: nginx
+        state: reloaded
+
+    - name: Lewo | Run external TLS liveness smoke after publication
+      ansible.builtin.uri:
+        url: "https://{{ lewo_domain }}/live"
+        status_code: 200
+        return_content: true
+        follow_redirects: none
+        validate_certs: true
+      register: lewo_external_live
+      retries: 5
+      delay: 2
+      until:
+        - lewo_external_live.status == 200
+        - 'lewo_external_live.content | from_json == {"status": "live"}'
+
+    - name: Lewo | Run external TLS readiness smoke after publication
+      ansible.builtin.uri:
+        url: "https://{{ lewo_domain }}/ready"
+        status_code: 200
+        return_content: true
+        follow_redirects: none
+        validate_certs: true
+      register: lewo_external_ready
+      retries: 5
+      delay: 2
+      until:
+        - lewo_external_ready.status == 200
+        - 'lewo_external_ready.content | from_json == {"status": "ready"}'
+
+  rescue:
+    - name: Lewo | Restore prior nginx file after failed publication
+      ansible.builtin.copy:
+        src: "{{ lewo_nginx_site_file }}.previous"
+        dest: "{{ lewo_nginx_site_file }}"
+        remote_src: true
+        owner: root
+        group: root
+        mode: "0644"
+      when: lewo_previous_nginx.stat.exists
+
+    - name: Lewo | Remove first-time failed nginx publication
+      ansible.builtin.file:
+        path: "{{ lewo_nginx_site_file }}"
+        state: absent
+      when: not lewo_previous_nginx.stat.exists
+
+    - name: Lewo | Remove first-time failed nginx enablement
+      ansible.builtin.file:
+        path: "{{ lewo_nginx_enabled_file }}"
+        state: absent
+      when: not lewo_previous_nginx.stat.exists
+
+    - name: Lewo | Restore nginx runtime after failed publication
+      ansible.builtin.command:
+        argv: [nginx, -t]
+      changed_when: false
+
+    - name: Lewo | Reload restored nginx configuration
+      ansible.builtin.service:
+        name: nginx
+        state: reloaded
+
+    - name: Lewo | Stop release after nginx restoration
+      ansible.builtin.fail:
+        msg: >-
+          Lewo nginx publication failed; the prior configuration was restored.
+          The application and database volumes were preserved for review.
+
+- name: Lewo | Promote candidate release metadata after readiness
+  ansible.builtin.copy:
+    src: "{{ lewo_release_metadata_file }}.candidate"
+    dest: "{{ lewo_release_metadata_file }}"
+    remote_src: true
+    owner: root
+    group: root
+    mode: "0640"
+
+- name: Lewo | Enable backup and quarterly isolated restore timers
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+  loop:
+    - lewo-backup.timer
+    - lewo-restore-drill.timer

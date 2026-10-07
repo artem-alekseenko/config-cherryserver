@@ -17,3 +17,5 @@
     - path: "{{ monitoring_grafana_dashboards_provisioning_dir }}"
     - path: "{{ monitoring_grafana_alerting_provisioning_dir }}"
     - path: "{{ monitoring_grafana_dashboards_dir }}"
+    - path: /var/lib/node_exporter/textfile_collector
+      mode: "0755"

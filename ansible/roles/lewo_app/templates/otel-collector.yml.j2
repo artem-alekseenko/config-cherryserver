@@ -1,0 +1,71 @@
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 128
+    spike_limit_mib: 32
+  attributes/redact:
+    actions:
+      - {key: http.request.header.authorization, action: delete}
+      - {key: enduser.id, action: delete}
+      - {key: user.id, action: delete}
+      - {key: user.subject, action: delete}
+      - {key: client.address, action: delete}
+      - {key: client.socket.address, action: delete}
+      - {key: network.peer.address, action: delete}
+      - {key: source.address, action: delete}
+      - {key: selected_language, action: delete}
+      - {key: key_material, action: delete}
+      - {key: event.id, action: delete}
+      - {key: operation.id, action: delete}
+      - {key: session.id, action: delete}
+      - {key: assignment.id, action: delete}
+      - {key: correlation.id, action: delete}
+      - {key: trace.id, action: delete}
+      - {key: user_id, action: delete}
+      - {key: subject_id, action: delete}
+      - {key: event_id, action: delete}
+      - {key: operation_id, action: delete}
+      - {key: session_id, action: delete}
+      - {key: assignment_id, action: delete}
+      - {key: correlation_id, action: delete}
+      - {key: trace_id, action: delete}
+  resource/redact:
+    attributes:
+      - {key: host.ip, action: delete}
+      - {key: process.command_args, action: delete}
+  batch:
+    timeout: 1s
+
+exporters:
+  otlphttp/tempo:
+    endpoint: http://tempo:4318
+    sending_queue:
+      enabled: true
+      queue_size: 2048
+    retry_on_failure:
+      enabled: true
+      max_elapsed_time: 30s
+  prometheus:
+    endpoint: 0.0.0.0:8889
+    resource_to_telemetry_conversion:
+      enabled: false
+
+service:
+  telemetry:
+    logs:
+      level: warn
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, attributes/redact, resource/redact, batch]
+      exporters: [otlphttp/tempo]
+    metrics:
+      receivers: [otlp]
+      processors: [memory_limiter, attributes/redact, resource/redact, batch]
+      exporters: [prometheus]

@@ -1,0 +1,19 @@
+---
+- name: Explicitly release Lewo production
+  hosts: web
+  become: true
+  gather_facts: true
+
+  pre_tasks:
+    - name: Require both deployment and release approval switches
+      ansible.builtin.assert:
+        that:
+          - lewo_deployment_enabled | bool
+          - lewo_release_approved | bool
+        fail_msg: >-
+          Lewo release is closed. Set lewo_deployment_enabled=true and pass
+          lewo_release_approved=true only after separate production approval.
+
+  roles:
+    - role: lewo_app
+    - role: monitoring

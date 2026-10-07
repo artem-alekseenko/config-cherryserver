@@ -1,0 +1,198 @@
+---
+- name: Render and assert production templates locally
+  hosts: localhost
+  become: false
+  gather_facts: false
+  vars_files:
+    - ../roles/nginx/defaults/main.yml
+    - ../roles/monitoring/defaults/main.yml
+    - ../roles/lewo_app/defaults/main.yml
+    - ../inventory/production/group_vars/web/main.yml
+    - ../inventory/production/group_vars/web/versions.yml
+  vars:
+    test_render_dir: /tmp/config-cherryserver-template-tests
+    lewo_deployment_enabled: true
+    lewo_release_approved: true
+    monitoring_lewo_enabled: true
+    lewo_app_image: registry.example/lewo/app@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+    lewo_alloy_image: registry.example/grafana/alloy@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+    lewo_loki_image: registry.example/grafana/loki@sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+    lewo_tempo_image: registry.example/grafana/tempo@sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+    lewo_minio_client_image: registry.example/minio/mc@sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
+    lewo_s3_endpoint: https://objects.example.invalid
+    lewo_s3_region: test-1
+    lewo_s3_backup_bucket: lewo-backup
+    lewo_s3_loki_bucket: lewo-loki
+    lewo_s3_tempo_bucket: lewo-tempo
+    vault_lewo_postgres_migration_password: test-postgres-password
+    vault_lewo_account_policy_password: test-account-policy-password
+    vault_lewo_identity_access_password: test-identity-password
+    vault_lewo_language_profile_password: test-profile-password
+    vault_lewo_onboarding_password: test-onboarding-password
+    vault_lewo_catalogue_publisher_password: test-catalogue-password
+    vault_lewo_hmac_deleted_identity: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+    vault_lewo_hmac_operation_digest: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+    vault_lewo_hmac_event_digest: cccccccccccccccccccccccccccccccc
+    vault_lewo_hmac_timing_anchor: dddddddddddddddddddddddddddddddd
+    vault_lewo_backup_s3_access_key: test-backup-access
+    vault_lewo_backup_s3_secret_key: test-backup-secret
+    vault_lewo_loki_s3_access_key: test-loki-access
+    vault_lewo_loki_s3_secret_key: test-loki-secret
+    vault_lewo_tempo_s3_access_key: test-tempo-access
+    vault_lewo_tempo_s3_secret_key: test-tempo-secret
+    vault_lewo_backup_encryption_key: test-independent-backup-key
+    monitoring_lewo_verified_expressions:
+      identity_mapping_conflict: vector(1)
+      synchronization_failures: vector(1)
+      fallback_error_ratio: vector(1)
+      object_store_errors: vector(1)
+
+  tasks:
+    - name: Set immutable image and observed-metric placeholders for rendering only
+      ansible.builtin.set_fact:
+        monitoring_lewo_enabled: true
+        lewo_app_image: registry.example/lewo/app@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+        lewo_alloy_image: registry.example/grafana/alloy@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+        lewo_loki_image: registry.example/grafana/loki@sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+        lewo_tempo_image: registry.example/grafana/tempo@sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+        lewo_minio_client_image: registry.example/minio/mc@sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
+        lewo_otel_collector_image: registry.example/otel/collector-contrib@sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+        monitoring_lewo_verified_expressions:
+          identity_mapping_conflict: vector(1)
+          synchronization_failures: vector(1)
+          fallback_error_ratio: vector(1)
+          object_store_errors: vector(1)
+
+    - name: Recreate local render directory
+      ansible.builtin.file:
+        path: "{{ test_render_dir }}"
+        state: "{{ item }}"
+        mode: "0700"
+      loop: [absent, directory]
+
+    - name: Render non-secret templates
+      ansible.builtin.template:
+        src: "{{ item.src }}"
+        dest: "{{ test_render_dir }}/{{ item.dest }}"
+        mode: "0600"
+      loop:
+        - {src: ../roles/lewo_app/templates/compose.yml.j2, dest: compose.yml}
+        - {src: ../roles/lewo_app/templates/nginx-http-bootstrap.conf.j2, dest: nginx-http.conf}
+        - {src: ../roles/lewo_app/templates/nginx-tls.conf.j2, dest: nginx-tls.conf}
+        - {src: ../roles/lewo_app/templates/otel-collector.yml.j2, dest: otel.yml}
+        - {src: ../roles/lewo_app/templates/loki.yml.j2, dest: loki.yml}
+        - {src: ../roles/lewo_app/templates/tempo.yml.j2, dest: tempo.yml}
+        - {src: ../roles/lewo_app/templates/lewo.service.j2, dest: lewo.service}
+        - {src: ../roles/lewo_app/templates/release-metadata.json.j2, dest: release-metadata.json}
+        - {src: ../roles/nginx/templates/site.conf.j2, dest: last.conf}
+        - {src: ../roles/monitoring/templates/nginx-grafana-site.conf.j2, dest: grafana.conf}
+        - {src: ../roles/monitoring/templates/prometheus.yml.j2, dest: prometheus.yml}
+        - {src: ../roles/monitoring/templates/blackbox.yml.j2, dest: blackbox.yml}
+        - {src: ../roles/monitoring/templates/grafana-alert-rules-lewo.yml.j2, dest: alerts.yml}
+
+    - name: Render placeholder secret environment for Compose validation
+      ansible.builtin.template:
+        src: ../roles/lewo_app/templates/runtime.env.j2
+        dest: "{{ test_render_dir }}/runtime.env"
+        mode: "0600"
+      no_log: true
+
+    - name: Load rendered contracts
+      ansible.builtin.set_fact:
+        rendered_compose: "{{ lookup('file', test_render_dir ~ '/compose.yml') }}"
+        rendered_lewo_nginx: "{{ lookup('file', test_render_dir ~ '/nginx-tls.conf') }}"
+        rendered_last_nginx: "{{ lookup('file', test_render_dir ~ '/last.conf') }}"
+        rendered_grafana_nginx: "{{ lookup('file', test_render_dir ~ '/grafana.conf') }}"
+        rendered_prometheus: "{{ lookup('file', test_render_dir ~ '/prometheus.yml') }}"
+        rendered_blackbox: "{{ lookup('file', test_render_dir ~ '/blackbox.yml') }}"
+        rendered_otel: "{{ lookup('file', test_render_dir ~ '/otel.yml') }}"
+        rendered_alerts: "{{ lookup('file', test_render_dir ~ '/alerts.yml') }}"
+        rendered_lewo_service: "{{ lookup('file', test_render_dir ~ '/lewo.service') }}"
+        rendered_release_metadata: "{{ lookup('file', test_render_dir ~ '/release-metadata.json') }}"
+        rendered_runtime_env: "{{ lookup('file', test_render_dir ~ '/runtime.env') }}"
+        release_state_script: "{{ lookup('file', playbook_dir ~ '/../roles/lewo_app/files/verify-release-state.sh') }}"
+        grant_login_roles_script: "{{ lookup('file', playbook_dir ~ '/../roles/lewo_app/files/grant-login-roles.sh') }}"
+        fixed_contract_sources: >-
+          {{ lookup('file', playbook_dir ~ '/../roles/lewo_app/defaults/main.yml')
+             ~ lookup('file', playbook_dir ~ '/../inventory/production/group_vars/web/main.yml')
+             ~ lookup('file', playbook_dir ~ '/../roles/lewo_app/tasks/main.yml') }}
+      no_log: true
+
+    - name: Assert preserved sites and isolated Lewo production contract
+      ansible.builtin.assert:
+        that:
+          - "'server_name last.international www.last.international' in rendered_last_nginx"
+          - "'proxy_pass http://127.0.0.1:4000' in rendered_last_nginx"
+          - "'server_name grafana.last.international' in rendered_grafana_nginx"
+          - "'/etc/letsencrypt/live/last.international/' in rendered_grafana_nginx"
+          - "'postgres:18.4@sha256:3a82e1f56c8f0f5616a11103ac3d47e632c3938698946a7ad26da0df1334744a' in rendered_compose"
+          - "'entrypoint: [/app/migrate]' in rendered_compose"
+          - "'catalogue-import:' in rendered_compose"
+          - "'release-state:' in rendered_compose"
+          - "'user: \"65532:65532\"' in rendered_compose"
+          - "'127.0.0.1:18080:8080' in rendered_compose"
+          - rendered_compose | regex_findall('(?m)^    ports:$') | length == 1
+          - "'--scale app=1' in rendered_lewo_service"
+          - "'down -v' not in rendered_lewo_service"
+          - "'k6:' not in rendered_compose"
+          - "'policy-fixture:' not in rendered_compose"
+          - "'build:' not in rendered_compose"
+          - "'<owner-supplied>' not in rendered_compose"
+          - "'registry.example/lewo/app@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' in rendered_runtime_env"
+          - "'client_max_body_size 64k;' in rendered_lewo_nginx"
+          - "'large_client_header_buffers 4 32k;' in rendered_lewo_nginx"
+          - "'proxy_set_header X-Forwarded-For \"\";' in rendered_lewo_nginx"
+          - "'[$remote_addr]' in rendered_lewo_nginx"
+          - "'server_name www.lewo.app;' in rendered_lewo_nginx"
+          - "'return 308 https://lewo.app$request_uri;' in rendered_lewo_nginx"
+          - rendered_lewo_nginx | regex_findall('proxy_pass http://lewo_application;') | length == 1
+          - "'LEWO_CANONICAL_ORIGIN: https://lewo.app' in rendered_compose"
+          - "'LEWO_EMAIL_LINK_CALLBACK_URL: https://lewo.app/auth/email-link' in rendered_compose"
+          - "'LEWO_DATABASE_ACCOUNT_POLICY_URL: \"postgres://lewo_account_policy_login:${LEWO_ACCOUNT_POLICY_PASSWORD}@postgres:5432/lewo\"' in rendered_compose"
+          - "'LEWO_ACCOUNT_POLICY_PASSWORD=test-account-policy-password' in rendered_runtime_env"
+          - "'600bd8935c75057b72be7cc41d62a959018cf3a2a1f9d0f42e0d350cc7fc9d08' in rendered_runtime_env"
+          - "'LEWO_EXPECTED_CATALOGUE_VARIANT_COUNT=14' in rendered_runtime_env"
+          - fixed_contract_sources | regex_findall('600bd8935c75057b72be7cc41d62a959018cf3a2a1f9d0f42e0d350cc7fc9d08') | length == 3
+          - "'to_regnamespace' in release_state_script"
+          - "'lewo_account_policy_admin' in release_state_script"
+          - "'lewo_account_policy_login' in grant_login_roles_script"
+          - "'LEWO_EXPECTED_CATALOGUE_VARIANT_COUNT' in release_state_script"
+          - "\"bcp47_tag='fr'\" in release_state_script"
+          - "\"bcp47_tag='it'\" in release_state_script"
+          - "'lewo_live' in rendered_prometheus"
+          - "'lewo_ready' in rendered_prometheus"
+          - "'job_name: prometheus' in rendered_prometheus"
+          - "'job_name: node_exporter' in rendered_prometheus"
+          - "'job_name: cadvisor' in rendered_prometheus"
+          - "'job_name: nginx_exporter' in rendered_prometheus"
+          - "'job_name: blackbox_exporter' in rendered_prometheus"
+          - "monitoring_public_healthcheck_url in rendered_prometheus"
+          - "'follow_redirects: false' in rendered_blackbox"
+          - "'status\\\":\\\"live' in rendered_blackbox"
+          - "'status\\\":\\\"ready' in rendered_blackbox"
+          - "'debug:' not in rendered_otel"
+          - rendered_alerts | from_yaml is mapping
+          - certbot_certificates[0].cert_name == 'last.international'
+          - certbot_certificates[0].domains == ['last.international', 'www.last.international', 'grafana.last.international']
+          - certbot_certificates[1].cert_name == 'lewo.app'
+          - certbot_certificates[1].domains == ['lewo.app', 'www.lewo.app']
+          - not certbot_certificates[1].issuance_enabled
+
+    - name: Validate rendered production Compose with placeholder secrets
+      ansible.builtin.command:
+        argv:
+          - docker
+          - compose
+          - --env-file
+          - "{{ test_render_dir }}/runtime.env"
+          - --file
+          - "{{ test_render_dir }}/compose.yml"
+          - config
+          - --quiet
+      changed_when: false
+      no_log: true
+
+    - name: Remove placeholder secret render
+      ansible.builtin.file:
+        path: "{{ test_render_dir }}"
+        state: absent

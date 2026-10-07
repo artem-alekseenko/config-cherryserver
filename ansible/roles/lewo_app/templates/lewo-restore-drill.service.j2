@@ -1,0 +1,12 @@
+[Unit]
+Description=Quarterly isolated Lewo restore drill
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory={{ lewo_app_root }}
+EnvironmentFile={{ lewo_env_file }}
+ExecStart={{ lewo_app_root }}/scripts/restore-drill.sh
+User=root
+UMask=0077

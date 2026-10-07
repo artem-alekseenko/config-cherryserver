@@ -1,0 +1,133 @@
+---
+- name: Lewo | Assert committed safety state and fixed release inputs
+  ansible.builtin.assert:
+    that:
+      - lewo_domain == 'lewo.app'
+      - lewo_www_domain == 'www.lewo.app'
+      - lewo_canonical_origin == 'https://lewo.app'
+      - lewo_email_link_callback_url == 'https://lewo.app/auth/email-link'
+      - lewo_firebase_project_id == 'lewo-bf6da'
+      - lewo_catalogue_version | int == 1
+      - lewo_catalogue_digest == '600bd8935c75057b72be7cc41d62a959018cf3a2a1f9d0f42e0d350cc7fc9d08'
+      - lewo_catalogue_variant_count | int == 14
+      - lewo_product_mode == 'guided-only'
+      - lewo_experiment_status == 'draft'
+      - lewo_replica_count | int == 1
+      - lewo_database_max_connections | int == 25
+      - lewo_retention.backup_deletion_days | int <= 90
+      - lewo_trusted_proxy_peer == lewo_docker_network_gateway
+    fail_msg: Lewo fixed production contract or fail-closed proxy peer has drifted.
+
+- name: Lewo | Report disabled preparation state
+  ansible.builtin.debug:
+    msg: >-
+      Lewo deployment is disabled; no Lewo directories, secrets, containers,
+      certificates, nginx publication, backups, or monitoring sinks are changed.
+  when: not lewo_deployment_enabled | bool
+
+- name: Lewo | Validate explicitly approved immutable release
+  ansible.builtin.assert:
+    that:
+      - lewo_release_approved | bool
+      - lewo_app_image is match('^[a-z0-9][a-z0-9._/-]+@sha256:[0-9a-f]{64}$')
+      - lewo_postgres_image is match('^.+@sha256:[0-9a-f]{64}$')
+      - lewo_otel_collector_image is match('^.+@sha256:[0-9a-f]{64}$')
+      - lewo_alloy_image is match('^.+@sha256:[0-9a-f]{64}$')
+      - lewo_loki_image is match('^.+@sha256:[0-9a-f]{64}$')
+      - lewo_tempo_image is match('^.+@sha256:[0-9a-f]{64}$')
+      - lewo_image_scan_status == 'passed'
+      - lewo_sbom_sha256 is match('^[0-9a-f]{64}$')
+      - monitoring_lewo_verified_expressions.identity_mapping_conflict | length > 0
+      - monitoring_lewo_verified_expressions.synchronization_failures | length > 0
+      - monitoring_lewo_verified_expressions.fallback_error_ratio | length > 0
+      - monitoring_lewo_verified_expressions.object_store_errors | length > 0
+      - lewo_app_bind_port | int not in [3000, 4000, 9090]
+      - lewo_docker_network_subnet != monitoring_docker_network_subnet
+      - "':latest' not in lewo_app_image"
+      - "':main' not in lewo_app_image"
+      - not lewo_tls_enabled | bool or lewo_certificate_name == 'lewo.app'
+    fail_msg: >-
+      Enabled Lewo release requires separate approval and pullable immutable
+      image digests. Supply registry/name@sha256:<64 lowercase hex>; mutable
+      tags, placeholder sink pins, and shared certificate lineages are refused.
+  when: lewo_deployment_enabled | bool
+
+- name: Lewo | Validate required secret names without logging values
+  ansible.builtin.assert:
+    that:
+      - (lookup('vars', item, default='') | string | length) > 0
+    fail_msg: "Required Vault variable is absent; see docs/lewo-secrets.md."
+    quiet: true
+  loop:
+    - vault_lewo_postgres_migration_password
+    - vault_lewo_account_policy_password
+    - vault_lewo_identity_access_password
+    - vault_lewo_language_profile_password
+    - vault_lewo_onboarding_password
+    - vault_lewo_catalogue_publisher_password
+    - vault_lewo_hmac_deleted_identity
+    - vault_lewo_hmac_operation_digest
+    - vault_lewo_hmac_event_digest
+    - vault_lewo_hmac_timing_anchor
+    - vault_lewo_backup_s3_access_key
+    - vault_lewo_backup_s3_secret_key
+    - vault_lewo_loki_s3_access_key
+    - vault_lewo_loki_s3_secret_key
+    - vault_lewo_tempo_s3_access_key
+    - vault_lewo_tempo_s3_secret_key
+    - vault_lewo_backup_encryption_key
+  no_log: true
+  when: lewo_deployment_enabled | bool
+
+- name: Lewo | Validate purpose-separated key lengths and storage inputs
+  ansible.builtin.assert:
+    that:
+      - (vault_lewo_hmac_deleted_identity | string | length) >= 32
+      - (vault_lewo_hmac_deleted_identity | string | length) <= 64
+      - (vault_lewo_hmac_operation_digest | string | length) >= 32
+      - (vault_lewo_hmac_operation_digest | string | length) <= 64
+      - (vault_lewo_hmac_event_digest | string | length) >= 32
+      - (vault_lewo_hmac_event_digest | string | length) <= 64
+      - (vault_lewo_hmac_timing_anchor | string | length) >= 32
+      - (vault_lewo_hmac_timing_anchor | string | length) <= 64
+      - >-
+        [vault_lewo_hmac_deleted_identity,
+         vault_lewo_hmac_operation_digest,
+         vault_lewo_hmac_event_digest,
+         vault_lewo_hmac_timing_anchor] | unique | length == 4
+      - vault_lewo_postgres_migration_password is match('^[A-Za-z0-9._~-]{16,}$')
+      - vault_lewo_account_policy_password is match('^[A-Za-z0-9._~-]{16,}$')
+      - vault_lewo_identity_access_password is match('^[A-Za-z0-9._~-]{16,}$')
+      - vault_lewo_language_profile_password is match('^[A-Za-z0-9._~-]{16,}$')
+      - vault_lewo_onboarding_password is match('^[A-Za-z0-9._~-]{16,}$')
+      - vault_lewo_catalogue_publisher_password is match('^[A-Za-z0-9._~-]{16,}$')
+      - vault_lewo_backup_encryption_key | string | length >= 32
+      - vault_lewo_backup_encryption_key not in [vault_lewo_hmac_deleted_identity, vault_lewo_hmac_operation_digest, vault_lewo_hmac_event_digest, vault_lewo_hmac_timing_anchor]
+      - >-
+        [vault_lewo_backup_s3_access_key,
+         vault_lewo_loki_s3_access_key,
+         vault_lewo_tempo_s3_access_key] | unique | length == 3
+      - vault_lewo_backup_s3_access_key is match('^[A-Za-z0-9._~-]{8,}$')
+      - vault_lewo_backup_s3_secret_key is match('^[A-Za-z0-9._~-]{16,}$')
+      - vault_lewo_loki_s3_access_key is match('^[A-Za-z0-9._~-]{8,}$')
+      - vault_lewo_loki_s3_secret_key is match('^[A-Za-z0-9._~-]{16,}$')
+      - vault_lewo_tempo_s3_access_key is match('^[A-Za-z0-9._~-]{8,}$')
+      - vault_lewo_tempo_s3_secret_key is match('^[A-Za-z0-9._~-]{16,}$')
+      - lewo_s3_endpoint | length > 0
+      - lewo_s3_region | length > 0
+      - lewo_s3_backup_bucket | length > 0
+      - lewo_s3_loki_bucket | length > 0
+      - lewo_s3_tempo_bucket | length > 0
+      - lewo_s3_backup_bucket != lewo_s3_loki_bucket
+      - lewo_s3_backup_bucket != lewo_s3_tempo_bucket
+      - lewo_s3_loki_bucket != lewo_s3_tempo_bucket
+    fail_msg: >-
+      HMAC material must be four independent 32-64 byte values and backup,
+      Loki, and Tempo require separately named object-store buckets.
+    quiet: true
+  no_log: true
+  when: lewo_deployment_enabled | bool
+
+- name: Lewo | Prepare and release approved topology
+  ansible.builtin.import_tasks: release.yml
+  when: lewo_deployment_enabled | bool

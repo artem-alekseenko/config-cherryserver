@@ -1,0 +1,10 @@
+---
+- name: Verify disabled Lewo role is non-mutating
+  hosts: localhost
+  become: false
+  gather_facts: false
+  vars_files:
+    - ../inventory/production/group_vars/web/main.yml
+    - ../inventory/production/group_vars/web/versions.yml
+  roles:
+    - role: lewo_app

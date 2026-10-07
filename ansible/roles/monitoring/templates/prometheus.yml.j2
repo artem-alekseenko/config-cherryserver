@@ -44,3 +44,47 @@ scrape_configs:
         target_label: instance
       - target_label: __address__
         replacement: "{{ monitoring_blackbox_exporter_container_name }}:{{ monitoring_blackbox_exporter_port }}"
+{% if monitoring_lewo_enabled | bool %}
+
+  - job_name: lewo_live
+    metrics_path: /probe
+    params:
+      module: [lewo_live]
+    static_configs:
+      - targets: ["{{ monitoring_lewo_live_url }}"]
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: "{{ monitoring_blackbox_exporter_container_name }}:{{ monitoring_blackbox_exporter_port }}"
+
+  - job_name: lewo_ready
+    metrics_path: /probe
+    params:
+      module: [lewo_ready]
+    static_configs:
+      - targets: ["{{ monitoring_lewo_ready_url }}"]
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: "{{ monitoring_blackbox_exporter_container_name }}:{{ monitoring_blackbox_exporter_port }}"
+
+  - job_name: lewo_otel_collector
+    static_configs:
+      - targets: ["{{ monitoring_lewo_collector_target }}"]
+
+  - job_name: lewo_loki
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["{{ monitoring_lewo_loki_target }}"]
+
+  - job_name: lewo_tempo
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["{{ monitoring_lewo_tempo_target }}"]
+{% endif %}

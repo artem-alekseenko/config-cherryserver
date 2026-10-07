@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily Lewo PostgreSQL backup schedule
+
+[Timer]
+OnCalendar={{ lewo_backup_schedule }}
+Persistent=true
+RandomizedDelaySec=10m
+Unit=lewo-backup.service
+
+[Install]
+WantedBy=timers.target

@@ -25,3 +25,13 @@ monitoring_grafana_image: grafana/grafana:13.2.3
 monitoring_node_exporter_image: prom/node-exporter:v1.12.1
 monitoring_nginx_exporter_image: nginx/nginx-prometheus-exporter:1.5.3
 monitoring_cadvisor_image: ghcr.io/google/cadvisor:0.60.6
+
+# Lewo production topology. Known pins come from the reviewed Lewo release
+# topology. The remaining sink digests and the application digest are explicit
+# owner inputs and are rejected when deployment is enabled.
+lewo_postgres_image: postgres:18.4@sha256:3a82e1f56c8f0f5616a11103ac3d47e632c3938698946a7ad26da0df1334744a
+lewo_otel_collector_image: "otel/opentelemetry-collector-contrib:0.158.0@sha256:<owner-supplied>"
+lewo_alloy_image: "grafana/alloy:v1.11.3@sha256:<owner-supplied>"
+lewo_loki_image: "grafana/loki:3.5.7@sha256:<owner-supplied>"
+lewo_tempo_image: "grafana/tempo:2.9.0@sha256:<owner-supplied>"
+lewo_minio_client_image: "minio/mc:RELEASE.2026-09-26T00-00-00Z@sha256:<owner-supplied>"

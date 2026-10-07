@@ -1,0 +1,40 @@
+server {
+    listen 80;
+    listen [::]:80;
+    server_name {{ lewo_domain }};
+    location ^~ /.well-known/acme-challenge/ { root {{ certbot_webroot_path }}; }
+    location / { return 503; }
+}
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name {{ lewo_www_domain }};
+    location ^~ /.well-known/acme-challenge/ { root {{ certbot_webroot_path }}; }
+    location / { return 308 {{ lewo_canonical_origin }}$request_uri; }
+}
+
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
+    server_name {{ lewo_domain }};
+    ssl_certificate /etc/letsencrypt/live/{{ lewo_certificate_name }}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/{{ lewo_certificate_name }}/privkey.pem;
+    include {{ nginx_ssl_options_include }};
+    ssl_dhparam {{ nginx_ssl_dhparam }};
+    add_header Retry-After "300" always;
+    location / { return 503; }
+}
+
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
+    server_name {{ lewo_www_domain }};
+    ssl_certificate /etc/letsencrypt/live/{{ lewo_certificate_name }}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/{{ lewo_certificate_name }}/privkey.pem;
+    include {{ nginx_ssl_options_include }};
+    ssl_dhparam {{ nginx_ssl_dhparam }};
+    return 308 {{ lewo_canonical_origin }}$request_uri;
+}

@@ -1,0 +1,19 @@
+[Unit]
+Description=Lewo production Compose stack
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory={{ lewo_app_root }}
+ExecStart=/usr/bin/docker compose --env-file {{ lewo_env_file }} --file {{ lewo_compose_file }} up --detach --remove-orphans --scale app={{ lewo_replica_count }}
+ExecReload=/usr/bin/docker compose --env-file {{ lewo_env_file }} --file {{ lewo_compose_file }} up --detach --remove-orphans --scale app={{ lewo_replica_count }}
+# Stop preserves PostgreSQL and telemetry data; destructive volume removal is absent.
+ExecStop=/usr/bin/docker compose --env-file {{ lewo_env_file }} --file {{ lewo_compose_file }} stop
+TimeoutStartSec=300
+TimeoutStopSec=120
+
+[Install]
+WantedBy=multi-user.target

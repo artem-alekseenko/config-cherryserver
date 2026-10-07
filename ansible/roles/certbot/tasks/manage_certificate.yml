@@ -1,0 +1,85 @@
+---
+- name: Certbot | Validate certificate definition
+  ansible.builtin.assert:
+    that:
+      - certbot_certificate.cert_name | length > 0
+      - certbot_certificate.domains | length > 0
+      - certbot_certificate.cert_name in certbot_certificate.domains
+    fail_msg: >-
+      Certificate definitions require a non-empty cert_name included in domains.
+
+- name: Certbot | Check whether certificate exists
+  ansible.builtin.stat:
+    path: "/etc/letsencrypt/live/{{ certbot_certificate.cert_name }}/fullchain.pem"
+  register: certbot_lineage_stat
+
+- name: Certbot | Read current certificate SANs
+  ansible.builtin.command:
+    argv:
+      - openssl
+      - x509
+      - -in
+      - "/etc/letsencrypt/live/{{ certbot_certificate.cert_name }}/fullchain.pem"
+      - -noout
+      - -ext
+      - subjectAltName
+  register: certbot_lineage_sans
+  changed_when: false
+  check_mode: false
+  when: certbot_lineage_stat.stat.exists
+
+- name: Certbot | Derive certificate arguments
+  ansible.builtin.set_fact:
+    certbot_lineage_domain_argv: >-
+      {{ certbot_certificate.domains | map('regex_replace', '^(.*)$', '-d=\1') | list }}
+    certbot_lineage_current_domains: >-
+      {{ (certbot_lineage_sans.stdout | default('')) | regex_findall('DNS:([^,\\s]+)') | sort }}
+    certbot_lineage_desired_domains: "{{ certbot_certificate.domains | sort }}"
+  changed_when: false
+
+- name: Certbot | Renew existing lineage when its domain set changed
+  ansible.builtin.command:
+    argv: >-
+      {{
+        ['certbot', 'certonly', '--webroot', '-w', certbot_webroot_path,
+         '--cert-name', certbot_certificate.cert_name, '--renew-with-new-domains',
+         '--deploy-hook', certbot_nginx_deploy_hook_path, '--non-interactive',
+         '--agree-tos', '--email', certbot_email]
+        + certbot_lineage_domain_argv
+        + (['--no-eff-email'] if certbot_no_eff_email else [])
+        + (['--test-cert'] if certbot_staging else [])
+        + (['--force-renewal'] if certbot_force_renewal else [])
+      }}
+  when:
+    - certbot_lineage_stat.stat.exists
+    - certbot_lineage_current_domains != certbot_lineage_desired_domains
+    - not ansible_check_mode
+  changed_when: true
+
+- name: Certbot | Obtain initial independent lineage
+  ansible.builtin.command:
+    argv: >-
+      {{
+        ['certbot', 'certonly', '--webroot', '-w', certbot_webroot_path,
+         '--cert-name', certbot_certificate.cert_name,
+         '--email', certbot_email, '--deploy-hook', certbot_nginx_deploy_hook_path,
+         '--non-interactive']
+        + (['--agree-tos'] if certbot_agree_tos else [])
+        + (['--no-eff-email'] if certbot_no_eff_email else [])
+        + (['--test-cert'] if certbot_staging else [])
+        + (['--force-renewal'] if certbot_force_renewal else [])
+        + certbot_lineage_domain_argv
+      }}
+  args:
+    creates: "/etc/letsencrypt/live/{{ certbot_certificate.cert_name }}/fullchain.pem"
+  when:
+    - not certbot_lineage_stat.stat.exists
+    - not ansible_check_mode
+  changed_when: true
+
+- name: Certbot | Report lineage presence without certificate contents
+  ansible.builtin.debug:
+    msg: >-
+      certbot lineage {{ certbot_certificate.cert_name }}
+      exists={{ certbot_lineage_stat.stat.exists | default(false) }}
+  changed_when: false

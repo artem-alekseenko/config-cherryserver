@@ -62,3 +62,16 @@
       in the host Vault.
     success_msg: Grafana alerting secrets are configured.
   when: monitoring_grafana_alerting_enabled | bool
+
+- name: Monitoring | Refuse unverified Lewo semantic metric expressions
+  ansible.builtin.assert:
+    that:
+      - monitoring_lewo_verified_expressions.identity_mapping_conflict | length > 0
+      - monitoring_lewo_verified_expressions.synchronization_failures | length > 0
+      - monitoring_lewo_verified_expressions.fallback_error_ratio | length > 0
+      - monitoring_lewo_verified_expressions.object_store_errors | length > 0
+    fail_msg: >-
+      Lewo alert expressions must be filled from actual post-Collector
+      Prometheus output during separately authorized acceptance; metric names
+      are intentionally not guessed in committed inventory.
+  when: monitoring_lewo_enabled | bool

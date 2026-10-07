@@ -1,0 +1,78 @@
+---
+- name: Explicitly roll back Lewo application image
+  hosts: web
+  become: true
+  gather_facts: false
+
+  pre_tasks:
+    - name: Require dedicated rollback approval
+      ansible.builtin.assert:
+        that:
+          - lewo_deployment_enabled | bool
+          - lewo_rollback_approved | bool
+          - lewo_migrations_backward_compatible | bool
+        fail_msg: >-
+          Automatic digest rollback is closed unless separately approved and
+          reviewed migrations are backward compatible. Otherwise use the
+          maintenance/write-pause forward-fix or reviewed restore procedure.
+
+    - name: Read previous release metadata
+      ansible.builtin.slurp:
+        src: "{{ lewo_previous_release_metadata_file | default('/srv/apps/lewo/release/previous.json') }}"
+      register: lewo_previous_release
+
+    - name: Resolve immutable previous image
+      ansible.builtin.set_fact:
+        lewo_previous_image: "{{ (lewo_previous_release.content | b64decode | from_json).image }}"
+
+    - name: Assert previous image remains immutable
+      ansible.builtin.assert:
+        that:
+          - lewo_previous_image is match('^[a-z0-9][a-z0-9._/-]+@sha256:[0-9a-f]{64}$')
+
+    - name: Restore previous image in protected runtime environment
+      ansible.builtin.lineinfile:
+        path: "{{ lewo_env_file | default('/srv/apps/lewo/secrets/runtime.env') }}"
+        regexp: '^LEWO_APP_IMAGE='
+        line: "LEWO_APP_IMAGE={{ lewo_previous_image }}"
+        mode: "0600"
+      no_log: true
+
+    - name: Recreate only the application container without deleting volumes
+      ansible.builtin.command:
+        argv:
+          - docker
+          - compose
+          - --env-file
+          - "{{ lewo_env_file | default('/srv/apps/lewo/secrets/runtime.env') }}"
+          - --file
+          - "{{ lewo_compose_file | default('/srv/apps/lewo/compose.yml') }}"
+          - up
+          - --detach
+          - --no-deps
+          - app
+      changed_when: true
+      no_log: true
+
+    - name: Await rolled-back readiness
+      ansible.builtin.uri:
+        url: "http://{{ lewo_app_bind_host }}:{{ lewo_app_bind_port }}/ready"
+        status_code: 200
+        return_content: true
+        follow_redirects: none
+      register: lewo_rollback_ready
+      retries: 45
+      delay: 2
+      until:
+        - lewo_rollback_ready.status == 200
+        - 'lewo_rollback_ready.content | from_json == {"status": "ready"}'
+
+    - name: Record successful rollback without exposing secrets
+      ansible.builtin.copy:
+        content: >-
+          {"schema_version":"lewo-rollback/1","status":"success",
+          "image":"{{ lewo_previous_image }}"}
+        dest: "{{ lewo_app_root }}/release/rollback-result.json"
+        owner: root
+        group: root
+        mode: "0640"

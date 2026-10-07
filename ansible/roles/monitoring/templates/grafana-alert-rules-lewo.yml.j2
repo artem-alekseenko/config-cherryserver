@@ -1,0 +1,57 @@
+{% macro grafana_rule(uid, title, expression, duration, summary) %}
+      - uid: "lewo_{{ uid }}"
+        title: {{ title }}
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange: {from: 86400, to: 0}
+            datasourceUid: prometheus
+            model:
+              editorMode: code
+              expr: '{{ expression | replace("'", "''") }}'
+              instant: true
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: A
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator: {params: [0], type: gt}
+                  operator: {type: and}
+                  query: {params: [B]}
+                  reducer: {params: [], type: last}
+                  type: query
+              datasource: {type: __expr__, uid: __expr__}
+              expression: A
+              refId: B
+              type: threshold
+        noDataState: Alerting
+        execErrState: Alerting
+        for: {{ duration }}
+        annotations:
+          summary: {{ summary }}
+        labels:
+          severity: critical
+          component: lewo
+        isPaused: false
+{% endmacro %}
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: lewo-production
+    folder: {{ monitoring_alerting_folder_name }}
+    interval: 1m
+    rules:
+{{ grafana_rule('identity_conflict', 'LewoIdentityMappingConflict', monitoring_lewo_verified_expressions.identity_mapping_conflict, '0s', 'Every identity mapping conflict pages immediately.') }}
+{{ grafana_rule('sync_failures', 'LewoFiveSynchronizationFailures', monitoring_lewo_verified_expressions.synchronization_failures, '0s', 'Five consecutive synchronization attempts failed.') }}
+{{ grafana_rule('fallback_ratio', 'LewoFallbackErrorRatio', monitoring_lewo_verified_expressions.fallback_error_ratio, '0s', 'Fallback/error rate exceeded 5% across at least 20 attempts in 24h.') }}
+{{ grafana_rule('live_down', 'LewoLiveDown', 'max(probe_success{job="lewo_live"}) < 1', '2m', 'Lewo /live is not an exact non-redirecting 200 live response.') }}
+{{ grafana_rule('ready_down', 'LewoReadyDown', 'max(probe_success{job="lewo_ready"}) < 1', '2m', 'Lewo /ready is not an exact non-redirecting 200 ready response.') }}
+{{ grafana_rule('telemetry_down', 'LewoTelemetryComponentDown', 'min(up{job=~"lewo_otel_collector|lewo_loki|lewo_tempo"}) < 1', '2m', 'Collector, Loki, or Tempo is unavailable.') }}
+{{ grafana_rule('restart_anomaly', 'LewoApplicationRestartAnomaly', 'changes(container_start_time_seconds{name=~".*lewo.*app.*"}[15m]) > 1', '0s', 'The single Lewo application replica restarted more than once in 15m.') }}
+{{ grafana_rule('disk_error', 'LewoDiskError', 'max(node_filesystem_device_error{job="node_exporter"}) > 0', '5m', 'A host filesystem device reports an error.') }}
+{{ grafana_rule('object_store_error', 'LewoObjectStoreError', monitoring_lewo_verified_expressions.object_store_errors, '0s', 'A Loki, Tempo, or backup object-store operation failed.') }}
+{{ grafana_rule('backup_failed', 'LewoBackupFailedOrMissed', '(max(lewo_backup_last_failure) > 0) or (time() - max(lewo_backup_last_success_unixtime) > 90000)', '0s', 'Daily encrypted PostgreSQL backup failed or is more than 25h old.') }}
+{{ grafana_rule('restore_drill_failed', 'LewoRestoreDrillFailedOrMissed', '(max(lewo_restore_drill_last_failure) > 0) or (time() - max(lewo_restore_drill_last_success_unixtime) > 8640000)', '0s', 'Quarterly isolated restore drill failed or is more than 100 days old.') }}
