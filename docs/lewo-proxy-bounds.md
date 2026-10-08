@@ -28,6 +28,10 @@ Nginx creates one RFC 7239 element with one unquoted IPv4 `for=` or one quoted,
 bracketed IPv6 `for=`, plus fixed `proto=https` and `host="lewo.app"`.
 
 The Firebase CSP allowlist names Identity Toolkit, Secure Token, Google APIs,
-the project auth iframe, and Accounts. `COOP: same-origin-allow-popups` preserves
-OAuth popups while `frame-ancestors 'none'` and `X-Frame-Options: DENY` block
-clickjacking. Browser validation is mandatory before enforcement.
+the project auth iframe, and Accounts. Those endpoints remain because Google and
+email/password stay enabled; Email Link is disabled in Lewo v1 and is not a
+reason to drop them without a separate browser verification.
+`COOP: same-origin-allow-popups` preserves OAuth popups while
+`frame-ancestors 'none'` and `X-Frame-Options: DENY` block clickjacking.
+Browser validation of password and Google popup/redirect is mandatory before
+enforcement.

@@ -10,7 +10,6 @@ lewo_tls_enabled: false
 lewo_domain: lewo.app
 lewo_www_domain: www.lewo.app
 lewo_canonical_origin: https://lewo.app
-lewo_email_link_callback_url: https://lewo.app/auth/email-link
 lewo_certificate_name: lewo.app
 lewo_app_root: /srv/apps/lewo
 lewo_app_owner: root
@@ -66,6 +65,9 @@ lewo_proxy_limits:
   proxy_connect_timeout_seconds: 5
   proxy_read_timeout_seconds: 15
   proxy_send_timeout_seconds: 15
+# Firebase Auth endpoints required by email/password and Google popup / redirect
+# flows. Email Link is disabled in Lewo v1. Do not remove these endpoints without
+# a separate browser verification of the remaining sign-in flows.
 lewo_csp_connect_sources:
   - https://identitytoolkit.googleapis.com
   - https://securetoken.googleapis.com

@@ -147,7 +147,10 @@
           - "'return 308 https://lewo.app$request_uri;' in rendered_lewo_nginx"
           - rendered_lewo_nginx | regex_findall('proxy_pass http://lewo_application;') | length == 1
           - "'LEWO_CANONICAL_ORIGIN: https://lewo.app' in rendered_compose"
-          - "'LEWO_EMAIL_LINK_CALLBACK_URL: https://lewo.app/auth/email-link' in rendered_compose"
+          - "'LEWO_EMAIL_LINK_CALLBACK_URL' not in rendered_compose"
+          - "'LEWO_EMAIL_LINK_CALLBACK_URL' not in rendered_runtime_env"
+          - "'email_link_callback_url' not in rendered_release_metadata"
+          - "'https://lewo.app/auth/email-link' not in rendered_compose"
           - "'LEWO_DATABASE_ACCOUNT_POLICY_URL: \"postgres://lewo_account_policy_login:${LEWO_ACCOUNT_POLICY_PASSWORD}@postgres:5432/lewo\"' in rendered_compose"
           - "'LEWO_ACCOUNT_POLICY_PASSWORD=test-account-policy-password' in rendered_runtime_env"
           - "'600bd8935c75057b72be7cc41d62a959018cf3a2a1f9d0f42e0d350cc7fc9d08' in rendered_runtime_env"

@@ -153,7 +153,6 @@ lewo_migrations_backward_compatible: false
 lewo_domain: lewo.app
 lewo_www_domain: www.lewo.app
 lewo_canonical_origin: https://lewo.app
-lewo_email_link_callback_url: https://lewo.app/auth/email-link
 lewo_firebase_project_id: lewo-bf6da
 lewo_app_root: /srv/apps/lewo
 lewo_app_bind_host: 127.0.0.1
@@ -236,8 +235,10 @@ monitoring_lewo_verified_expressions:
   fallback_error_ratio: ""
   object_store_errors: ""
 
-# Firebase Auth endpoints required by password, Email Link, and Google popup /
-# redirect flows. Browser validation is still an owner acceptance prerequisite.
+# Firebase Auth endpoints required by email/password and Google popup / redirect
+# flows. Email Link is disabled in Lewo v1. Do not remove these endpoints without
+# a separate browser verification of the remaining sign-in flows. Browser
+# validation is still an owner acceptance prerequisite.
 lewo_csp_connect_sources:
   - https://identitytoolkit.googleapis.com
   - https://securetoken.googleapis.com

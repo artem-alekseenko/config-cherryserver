@@ -15,9 +15,10 @@ Status: preparation only; every production gate is closed. The committed value
    separated runtime/admin roles. Ansible supplies the app only the runtime URL;
    access and beta policy are changed through audited `account_policy_admin`, not
    inventory, Compose variables, or release metadata.
-6. Add `lewo.app` to Firebase Authorized domains, configure the immutable image
-   for Email Link callback `https://lewo.app/auth/email-link`, and browser-test the CSP in
-   report-only mode for password, Email Link, Google popup, and redirect flows.
+6. Add `lewo.app` to Firebase Authorized domains. Google and email/password remain
+   enabled; Email Link is disabled. Browser-test the CSP in report-only mode for
+   password, Google popup, and redirect flows. Do not drop Firebase/Google CSP
+   endpoints without that verification.
 7. After DNS is separately approved, enable only the HTTP ACME bootstrap. Issue
    the independent `cert-name=lewo.app` lineage with SANs `lewo.app` and
    `www.lewo.app` in a separately approved action.
