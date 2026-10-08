@@ -7,8 +7,19 @@ No production gate is passed. The owner must still:
 2. provide a pullable application digest plus passed scan and SBOM evidence;
    its migrations must create the `account_policy` schema, separate runtime and
    admin roles, and its application must consume the least-privilege runtime URL;
-3. add `lewo.app` to Firebase Authentication Authorized domains (Email Link stays
-   disabled; Google and email/password remain enabled) and supply Web Config to the image build;
+3. add `lewo.app` to Firebase Authentication Authorized domains for project
+   `lewo-prod` (Email Link stays disabled; Google and email/password remain
+   enabled). Freeze the upstream image-build contract into the immutable image
+   only, never Ansible runtime or Vault:
+
+   `VITE_FIREBASE_AUTH_DOMAIN=lewo-prod.firebaseapp.com`
+   `VITE_FIREBASE_PROJECT_ID=lewo-prod`
+   `VITE_FIREBASE_APP_ID=1:569797844105:web:09fdc6b7ca899c3b22ba58`
+   `VITE_FIREBASE_API_KEY=<protected build environment value>`
+
+   Do not write the API key into Git, inventory, release metadata, or Ansible
+   output. Do not supply `storageBucket`, `messagingSenderId`, or
+   `measurementId`; Storage, Messaging, and Analytics are outside v1.
 4. select S3-compatible storage, three buckets/scopes, lifecycle/versioning, and immutable Alloy/Loki/Tempo/MC digests;
 5. supply named secrets through Vault/GitHub Environment, never chat;
 6. approve or replace the existing Telegram destination for Lewo alerts;

@@ -30,7 +30,7 @@ lewo_catalogue_digest: 600bd8935c75057b72be7cc41d62a959018cf3a2a1f9d0f42e0d350cc
 lewo_catalogue_variant_count: 14
 lewo_product_mode: guided-only
 lewo_experiment_status: draft
-lewo_firebase_project_id: lewo-bf6da
+lewo_firebase_project_id: lewo-prod
 lewo_compose_file: "{{ lewo_app_root }}/compose.yml"
 lewo_env_file: "{{ lewo_app_root }}/secrets/runtime.env"
 lewo_release_metadata_file: "{{ lewo_app_root }}/release/current.json"
@@ -73,5 +73,5 @@ lewo_csp_connect_sources:
   - https://securetoken.googleapis.com
   - https://www.googleapis.com
 lewo_csp_frame_sources:
-  - https://lewo-bf6da.firebaseapp.com
+  - https://lewo-prod.firebaseapp.com
   - https://accounts.google.com

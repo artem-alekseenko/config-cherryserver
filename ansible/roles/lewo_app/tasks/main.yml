@@ -5,7 +5,7 @@
       - lewo_domain == 'lewo.app'
       - lewo_www_domain == 'www.lewo.app'
       - lewo_canonical_origin == 'https://lewo.app'
-      - lewo_firebase_project_id == 'lewo-bf6da'
+      - lewo_firebase_project_id == 'lewo-prod'
       - lewo_catalogue_version | int == 1
       - lewo_catalogue_digest == '600bd8935c75057b72be7cc41d62a959018cf3a2a1f9d0f42e0d350cc7fc9d08'
       - lewo_catalogue_variant_count | int == 14

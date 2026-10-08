@@ -6,7 +6,7 @@ which is valid only after the dedicated certificate files exist.
 
 | Variable group | Contract |
 |---|---|
-| identity | canonical origin `https://lewo.app`, redirect-only `www.lewo.app`, Firebase Authorized domain `lewo.app`, Google and email/password enabled, Email Link disabled, Firebase project `lewo-bf6da` |
+| identity | canonical origin `https://lewo.app`, redirect-only `www.lewo.app`, Firebase Authorized domain `lewo.app`, Google and email/password enabled, Email Link disabled, Firebase project `lewo-prod` |
 | release | one replica; immutable app image; guided-only; experiment `draft` |
 | catalogue | version `1`, digest `600bd8935c75057b72be7cc41d62a959018cf3a2a1f9d0f42e0d350cc7fc9d08`, exactly 14 variants including `fr` and `it` |
 | database | PostgreSQL 18.4, separate least-privilege `account_policy`, identity, profile and onboarding runtime URLs, publisher and migration credentials, max pool 25 |

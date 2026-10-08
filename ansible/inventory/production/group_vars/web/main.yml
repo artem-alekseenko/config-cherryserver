@@ -153,7 +153,7 @@ lewo_migrations_backward_compatible: false
 lewo_domain: lewo.app
 lewo_www_domain: www.lewo.app
 lewo_canonical_origin: https://lewo.app
-lewo_firebase_project_id: lewo-bf6da
+lewo_firebase_project_id: lewo-prod
 lewo_app_root: /srv/apps/lewo
 lewo_app_bind_host: 127.0.0.1
 lewo_app_bind_port: 18080
@@ -244,5 +244,5 @@ lewo_csp_connect_sources:
   - https://securetoken.googleapis.com
   - https://www.googleapis.com
 lewo_csp_frame_sources:
-  - https://lewo-bf6da.firebaseapp.com
+  - https://lewo-prod.firebaseapp.com
   - https://accounts.google.com

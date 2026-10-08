@@ -29,4 +29,5 @@ key.
 Secret tasks use `no_log: true`; files are `0600` or minimally readable `0640`.
 Firebase Web Config is client-visible configuration and must be frozen into the
 immutable application image by its build pipeline, never rewritten by Ansible.
-No Firebase service-account JSON is mounted into the application.
+`VITE_FIREBASE_*` belongs to that image-build environment, not Ansible runtime
+or Vault. No Firebase service-account JSON is mounted into the application.
