@@ -63,6 +63,23 @@
     mode: "0755"
   when: certbot_enabled | bool
 
+- name: Certbot | Publish HTTP bootstrap for standalone certificate names
+  ansible.builtin.include_tasks: publish_standalone_certificate.yml
+  loop: "{{ certbot_effective_certificates }}"
+  loop_control:
+    loop_var: certbot_certificate
+    label: "{{ certbot_certificate.cert_name }}"
+  vars:
+    certbot_standalone_phase: http
+  when:
+    - certbot_enabled | bool
+    - certbot_certificate.issuance_enabled | default(false) | bool
+    - certbot_certificate.publish_standalone_tls | default(false) | bool
+    - not (
+        (lewo_deployment_enabled | default(false) | bool)
+        and certbot_certificate.cert_name == (lewo_certificate_name | default('lewo.app'))
+      )
+
 - name: Certbot | Manage each explicitly enabled certificate lineage
   ansible.builtin.include_tasks: manage_certificate.yml
   loop: "{{ certbot_effective_certificates }}"
@@ -72,3 +89,20 @@
   when:
     - certbot_enabled | bool
     - certbot_certificate.issuance_enabled | default(false) | bool
+
+- name: Certbot | Present issued standalone certificates in nginx
+  ansible.builtin.include_tasks: publish_standalone_certificate.yml
+  loop: "{{ certbot_effective_certificates }}"
+  loop_control:
+    loop_var: certbot_certificate
+    label: "{{ certbot_certificate.cert_name }}"
+  vars:
+    certbot_standalone_phase: tls
+  when:
+    - certbot_enabled | bool
+    - certbot_certificate.issuance_enabled | default(false) | bool
+    - certbot_certificate.publish_standalone_tls | default(false) | bool
+    - not (
+        (lewo_deployment_enabled | default(false) | bool)
+        and certbot_certificate.cert_name == (lewo_certificate_name | default('lewo.app'))
+      )

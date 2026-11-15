@@ -1,7 +1,9 @@
 # Lewo production runbook
 
-Status: preparation only; every production gate is closed. The committed value
-`lewo_deployment_enabled: false` makes the Lewo role non-mutating.
+Status: application release is closed. `lewo_deployment_enabled: false` keeps
+the Lewo role from publishing the application. Certificate presentation for
+`lewo.app`, `www.lewo.app`, and `test.lewo.app` is already active through
+certbot and is not an application release.
 
 ## Safety sequence
 
@@ -21,11 +23,15 @@ Status: preparation only; every production gate is closed. The committed value
    the auth frame `https://lewo-prod.firebaseapp.com`. Do not drop Firebase/Google
    CSP endpoints without that verification. VITE_FIREBASE_* belongs to the image
    build, not Ansible runtime.
-7. After DNS is separately approved, enable only the HTTP ACME bootstrap. Issue
-   the independent `cert-name=lewo.app` lineage with SANs `lewo.app` and
-   `www.lewo.app` in a separately approved action.
-8. Enable TLS only after those files exist. The role checks this before rendering
-   a TLS server and publishes it only after direct `/live` and `/ready` succeed.
+7. DNS for `lewo.app` and `www.lewo.app` is published. Issuance of the independent
+   `cert-name=lewo.app` lineage is enabled. Until the application release is
+   approved, nginx only presents that certificate: apex answers `503` and
+   `www.lewo.app` redirects to `https://lewo.app`. `test.lewo.app` is a separate
+   lineage and standalone site for the test environment; it is not a name on
+   the production certificate.
+8. Enable application TLS only after those certificate files exist. The role
+   checks this before rendering a TLS server and publishes the proxy only after
+   direct `/live` and `/ready` succeed.
 9. Apply only after another explicit approval, with both deployment and release
    switches true. Ordinary `site.yml` cannot promote an application digest.
 

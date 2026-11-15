@@ -1,0 +1,53 @@
+# Presents the independent {{ certbot_certificate.cert_name }} certificate.
+# This site does not proxy to an application.
+{% for domain in certbot_certificate.domains %}
+server {
+    listen 80;
+    listen [::]:80;
+    server_name {{ domain }};
+    server_tokens off;
+
+    location ^~ /.well-known/acme-challenge/ {
+        root {{ certbot_webroot_path }};
+        default_type text/plain;
+    }
+
+    location / {
+{% if certbot_lineage_stat.stat.exists %}
+{% if certbot_certificate.canonical_domain is defined and domain != certbot_certificate.canonical_domain %}
+        return 308 https://{{ certbot_certificate.canonical_domain }}$request_uri;
+{% else %}
+        return 301 https://$host$request_uri;
+{% endif %}
+{% else %}
+        return 503;
+{% endif %}
+    }
+}
+
+{% endfor %}
+{% if certbot_lineage_stat.stat.exists %}
+{% for domain in certbot_certificate.domains %}
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
+    server_name {{ domain }};
+    server_tokens off;
+
+    ssl_certificate /etc/letsencrypt/live/{{ certbot_certificate.cert_name }}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/{{ certbot_certificate.cert_name }}/privkey.pem;
+    include {{ nginx_ssl_options_include }};
+    ssl_dhparam {{ nginx_ssl_dhparam }};
+
+{% if certbot_certificate.canonical_domain is defined and domain != certbot_certificate.canonical_domain %}
+    return 308 https://{{ certbot_certificate.canonical_domain }}$request_uri;
+{% else %}
+    location / {
+        return 503;
+    }
+{% endif %}
+}
+
+{% endfor %}
+{% endif %}

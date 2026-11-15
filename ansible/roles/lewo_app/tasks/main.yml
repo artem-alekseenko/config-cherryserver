@@ -20,8 +20,9 @@
 - name: Lewo | Report disabled preparation state
   ansible.builtin.debug:
     msg: >-
-      Lewo deployment is disabled; no Lewo directories, secrets, containers,
-      certificates, nginx publication, backups, or monitoring sinks are changed.
+      Lewo application deployment is disabled. This role does not change app
+      directories, secrets, containers, the application proxy, backups, or
+      monitoring sinks. Certificate sites are owned by the certbot role.
   when: not lewo_deployment_enabled | bool
 
 - name: Lewo | Validate explicitly approved immutable release

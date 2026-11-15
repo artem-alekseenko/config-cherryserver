@@ -90,6 +90,28 @@
         - {src: ../roles/monitoring/templates/blackbox.yml.j2, dest: blackbox.yml}
         - {src: ../roles/monitoring/templates/grafana-alert-rules-lewo.yml.j2, dest: alerts.yml}
 
+    - name: Render standalone Lewo certificate site
+      ansible.builtin.template:
+        src: ../roles/certbot/templates/standalone-certificate.conf.j2
+        dest: "{{ test_render_dir }}/lewo-certificate.conf"
+        mode: "0600"
+      vars:
+        certbot_certificate: "{{ certbot_certificates[1] }}"
+        certbot_lineage_stat:
+          stat:
+            exists: true
+
+    - name: Render standalone test certificate site
+      ansible.builtin.template:
+        src: ../roles/certbot/templates/standalone-certificate.conf.j2
+        dest: "{{ test_render_dir }}/test-lewo-certificate.conf"
+        mode: "0600"
+      vars:
+        certbot_certificate: "{{ certbot_certificates[2] }}"
+        certbot_lineage_stat:
+          stat:
+            exists: true
+
     - name: Render placeholder secret environment for Compose validation
       ansible.builtin.template:
         src: ../roles/lewo_app/templates/runtime.env.j2
@@ -102,6 +124,8 @@
         rendered_compose: "{{ lookup('file', test_render_dir ~ '/compose.yml') }}"
         rendered_lewo_nginx: "{{ lookup('file', test_render_dir ~ '/nginx-tls.conf') }}"
         rendered_last_nginx: "{{ lookup('file', test_render_dir ~ '/last.conf') }}"
+        rendered_lewo_certificate_nginx: "{{ lookup('file', test_render_dir ~ '/lewo-certificate.conf') }}"
+        rendered_test_lewo_certificate_nginx: "{{ lookup('file', test_render_dir ~ '/test-lewo-certificate.conf') }}"
         rendered_grafana_nginx: "{{ lookup('file', test_render_dir ~ '/grafana.conf') }}"
         rendered_prometheus: "{{ lookup('file', test_render_dir ~ '/prometheus.yml') }}"
         rendered_blackbox: "{{ lookup('file', test_render_dir ~ '/blackbox.yml') }}"
@@ -195,7 +219,25 @@
           - certbot_certificates[0].domains == ['last.international', 'www.last.international', 'grafana.last.international']
           - certbot_certificates[1].cert_name == 'lewo.app'
           - certbot_certificates[1].domains == ['lewo.app', 'www.lewo.app']
-          - not certbot_certificates[1].issuance_enabled
+          - certbot_certificates[1].issuance_enabled
+          - certbot_certificates[1].publish_standalone_tls
+          - certbot_certificates[1].canonical_domain == 'lewo.app'
+          - "'server_name lewo.app;' in rendered_lewo_certificate_nginx"
+          - "'server_name www.lewo.app;' in rendered_lewo_certificate_nginx"
+          - "'/etc/letsencrypt/live/lewo.app/fullchain.pem' in rendered_lewo_certificate_nginx"
+          - "'return 308 https://lewo.app$request_uri;' in rendered_lewo_certificate_nginx"
+          - "'proxy_pass' not in rendered_lewo_certificate_nginx"
+          - certbot_certificates[2].cert_name == 'test.lewo.app'
+          - certbot_certificates[2].domains == ['test.lewo.app']
+          - certbot_certificates[2].issuance_enabled
+          - certbot_certificates[2].publish_standalone_tls
+          - certbot_certificates[2].canonical_domain is not defined
+          - "'server_name test.lewo.app;' in rendered_test_lewo_certificate_nginx"
+          - "'/etc/letsencrypt/live/test.lewo.app/fullchain.pem' in rendered_test_lewo_certificate_nginx"
+          - "'return 301 https://$host$request_uri;' in rendered_test_lewo_certificate_nginx"
+          - "'return 503;' in rendered_test_lewo_certificate_nginx"
+          - "'return 308' not in rendered_test_lewo_certificate_nginx"
+          - "'proxy_pass' not in rendered_test_lewo_certificate_nginx"
 
     - name: Validate rendered production Compose with placeholder secrets
       ansible.builtin.command:

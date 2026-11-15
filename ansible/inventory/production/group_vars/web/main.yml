@@ -144,8 +144,10 @@ monitoring_alerting_contact_point_name: telegram-cherryserver-production
 monitoring_alerting_folder_name: Cherryserver Alerts
 monitoring_alerting_rule_group_name: cherryserver-production
 
-# Lewo production preparation. This switch is deliberately false in committed
-# inventory. site.yml performs no Lewo host mutation while it is false.
+# Lewo application release stays closed in committed inventory. While this is
+# false the Lewo role does not create app directories, containers, secrets, or
+# the application proxy. Certificate presentation for lewo.app and
+# test.lewo.app is separate and remains active through the certbot role.
 lewo_deployment_enabled: false
 lewo_release_approved: false
 lewo_rollback_approved: false
@@ -205,8 +207,10 @@ lewo_proxy_limits:
   proxy_read_timeout_seconds: 15
   proxy_send_timeout_seconds: 15
 
-# Certificate issuance and TLS publication are separate operator-controlled
-# steps. The existing lineage is unchanged; Lewo is an independent lineage.
+# Certificate issuance and application TLS publication are separate steps.
+# last.international, lewo.app, and test.lewo.app are independent lineages.
+# The Lewo names are presented by standalone nginx sites. lewo_tls_enabled
+# stays false until an approved application release replaces the lewo.app site.
 certbot_certificates:
   - cert_name: last.international
     domains:
@@ -218,7 +222,14 @@ certbot_certificates:
     domains:
       - lewo.app
       - www.lewo.app
-    issuance_enabled: false
+    issuance_enabled: true
+    publish_standalone_tls: true
+    canonical_domain: lewo.app
+  - cert_name: test.lewo.app
+    domains:
+      - test.lewo.app
+    issuance_enabled: true
+    publish_standalone_tls: true
 
 lewo_tls_enabled: false
 lewo_certificate_name: lewo.app

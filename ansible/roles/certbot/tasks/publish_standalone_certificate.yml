@@ -1,0 +1,60 @@
+---
+- name: Certbot | Validate standalone certificate publication
+  ansible.builtin.assert:
+    that:
+      - certbot_certificate.cert_name | length > 0
+      - certbot_certificate.domains | length > 0
+      - certbot_certificate.cert_name in certbot_certificate.domains
+      - certbot_certificate.canonical_domain is not defined or certbot_certificate.canonical_domain in certbot_certificate.domains
+    fail_msg: >-
+      Standalone certificate publication requires cert_name to be one of its
+      domains. canonical_domain, when set, must also be one of those domains.
+
+- name: Certbot | Check standalone certificate lineage
+  ansible.builtin.stat:
+    path: "/etc/letsencrypt/live/{{ certbot_certificate.cert_name }}/fullchain.pem"
+  register: certbot_lineage_stat
+
+- name: Certbot | Require an issued lineage before presenting TLS
+  ansible.builtin.assert:
+    that:
+      - certbot_lineage_stat.stat.exists
+    fail_msg: >-
+      Certificate {{ certbot_certificate.cert_name }} was not issued.
+      The HTTP ACME bootstrap is published; fix issuance before presenting TLS.
+  when: certbot_standalone_phase == 'tls'
+
+- name: Certbot | Render standalone certificate nginx site
+  ansible.builtin.template:
+    src: standalone-certificate.conf.j2
+    dest: "/etc/nginx/sites-available/{{ certbot_certificate.cert_name }}.conf"
+    owner: root
+    group: root
+    mode: "0644"
+  register: certbot_standalone_nginx
+  when: certbot_standalone_phase == 'tls' or not certbot_lineage_stat.stat.exists
+
+- name: Certbot | Enable standalone certificate nginx site
+  ansible.builtin.file:
+    src: "/etc/nginx/sites-available/{{ certbot_certificate.cert_name }}.conf"
+    dest: "/etc/nginx/sites-enabled/{{ certbot_certificate.cert_name }}.conf"
+    state: link
+  register: certbot_standalone_link
+  when: certbot_standalone_phase == 'tls' or not certbot_lineage_stat.stat.exists
+
+- name: Certbot | Validate nginx after standalone certificate site change
+  ansible.builtin.command:
+    argv: [nginx, -t]
+  changed_when: false
+  when:
+    - certbot_standalone_phase == 'tls' or not certbot_lineage_stat.stat.exists
+    - not ansible_check_mode
+
+- name: Certbot | Reload nginx for standalone certificate site
+  ansible.builtin.service:
+    name: nginx
+    state: reloaded
+  when:
+    - certbot_standalone_phase == 'tls' or not certbot_lineage_stat.stat.exists
+    - (certbot_standalone_nginx.changed | default(false)) or (certbot_standalone_link.changed | default(false))
+    - not ansible_check_mode

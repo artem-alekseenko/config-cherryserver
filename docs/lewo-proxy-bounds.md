@@ -1,7 +1,11 @@
 # Lewo nginx proxy bounds
 
-Nginx is the only public listener. It reaches the app through loopback port
-`18080`; Docker translates that path to the fixed bridge gateway `172.20.0.1`,
+These bounds describe the application proxy in `nginx-tls.conf.j2`. That proxy
+is not published while `lewo_tls_enabled` is false. The live `lewo.app` and
+`test.lewo.app` sites only present their certificates.
+
+When the application proxy is published, nginx reaches the app through loopback
+port `18080`. Docker translates that path to the fixed bridge gateway `172.20.0.1`,
 which is also the exact `LEWO_TRUSTED_PROXY_PEER`. Acceptance must observe and
 confirm this socket peer; mismatch is fail-closed, not an allowlist expansion.
 

@@ -2,11 +2,14 @@
 
 `lewo_deployment_enabled` and `lewo_release_approved` are independent fail-closed
 release switches and both default to false. `lewo_tls_enabled` is a third switch
-which is valid only after the dedicated certificate files exist.
+which publishes the application proxy only after the `lewo.app` certificate
+files exist. Leaving the release switches false does not remove the standalone
+certificate sites.
 
 | Variable group | Contract |
 |---|---|
-| identity | canonical origin `https://lewo.app`, redirect-only `www.lewo.app`, Firebase Authorized domain `lewo.app`, Google and email/password enabled, Email Link disabled, Firebase project `lewo-prod` |
+| identity | canonical origin `https://lewo.app`, redirect-only `www.lewo.app`, separate test name `test.lewo.app`, Firebase Authorized domain `lewo.app`, Google and email/password enabled, Email Link disabled, Firebase project `lewo-prod` |
+| certificates | `last.international` also covers `www` and Grafana; `lewo.app` covers `lewo.app` and `www.lewo.app`; `test.lewo.app` is a separate lineage. Standalone nginx presents the Lewo certificates: apex and `test.lewo.app` answer `503`, `www.lewo.app` redirects to `https://lewo.app` |
 | release | one replica; immutable app image; guided-only; experiment `draft` |
 | catalogue | version `1`, digest `600bd8935c75057b72be7cc41d62a959018cf3a2a1f9d0f42e0d350cc7fc9d08`, exactly 14 variants including `fr` and `it` |
 | database | PostgreSQL 18.4, separate least-privilege `account_policy`, identity, profile and onboarding runtime URLs, publisher and migration credentials, max pool 25 |

@@ -1,9 +1,16 @@
 # Lewo unresolved owner prerequisites
 
-No production gate is passed. The owner must still:
+Application release gates are still closed. DNS and certificate presentation
+are already in place: `A` records for `lewo.app`, `www.lewo.app`, and
+`test.lewo.app` point at `88.216.211.2`. The `lewo.app` lineage covers
+`lewo.app` and `www.lewo.app`; `test.lewo.app` is its own lineage. nginx
+presents those certificates without proxying to an application. Formal
+DNS/TLS acceptance evidence is still not recorded.
 
-1. approve timing, then create `A lewo.app → 88.216.211.2` and the corresponding
-   `www.lewo.app` record needed only for SAN validation and canonical redirect;
+The owner must still:
+
+1. keep the published DNS records above pointed at this VPS; do not fold
+   `test.lewo.app` into the production certificate;
 2. provide a pullable application digest plus passed scan and SBOM evidence;
    its migrations must create the `account_policy` schema, separate runtime and
    admin roles, and its application must consume the least-privilege runtime URL;
