@@ -1,0 +1,12 @@
+---
+# Select what site.yml manages. False skips configuration; it never removes
+# existing files, certificates, containers, firewall rules, or application data.
+# Dedicated component playbooks and bootstrap retain their own behavior.
+site_manage_platform: true
+site_manage_last: true
+site_manage_lewo: true
+site_manage_certificates: true
+site_manage_monitoring: true
+
+# Selecting Lewo does not authorize application deployment. Its independent
+# lewo_deployment_enabled / lewo_release_approved gates stay in lewo.yml.

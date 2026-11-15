@@ -6,6 +6,7 @@
 
 | Файл | Содержимое |
 | --- | --- |
+| `components.yml` | Выбор компонентов для общего `site.yml` |
 | `platform.yml` | Общие пакеты, пользователи, SSH, Docker |
 | `firewall.yml` | Политики и полный список правил UFW |
 | `nginx.yml` | Источник пакета Nginx, канал и версия |
@@ -22,6 +23,80 @@ Ansible автоматически загружает все эти файлы �
 Сертификаты пока управляются централизованно. Lineage `last.international`
 по-прежнему содержит `last.international`, `www.last.international` и
 `grafana.last.international`. Lineages `lewo.app` и `test.lewo.app` отдельные.
+
+## Выбор компонентов в site.yml
+
+В `inventory/production/group_vars/web/components.yml` находятся переключатели:
+
+```yaml
+site_manage_platform: true
+site_manage_last: true
+site_manage_lewo: true
+site_manage_certificates: true
+site_manage_monitoring: true
+```
+
+Все значения по умолчанию — `true`, что сохраняет прежний состав настройки.
+`site_manage_lewo: true` выбирает компонент Lewo с его сертификатами и
+проверками, но не включает приложение: `lewo_deployment_enabled: false` и
+`lewo_release_approved: false` в `lewo.yml` inventory сохранены.
+
+| Переключатель | Что настраивает через `site.yml` |
+| --- | --- |
+| `site_manage_platform` | Общую инфраструктуру и unattended upgrades |
+| `site_manage_last` | Существующие каталоги last.international и его vhost |
+| `site_manage_lewo` | Существующую роль приложения Lewo с прежними release gates; также выбирает два сертификата Lewo |
+| `site_manage_certificates` | Certbot для сертификатов выбранных владельцев |
+| `site_manage_monitoring` | Мониторинг, его Grafana vhost и настройки экспортёров |
+
+`false` означает пропуск настройки в этом запуске. Он не останавливает сервисы,
+не удаляет конфиги, сертификаты, контейнеры или данные и не закрывает ранее
+созданные firewall rules. Выбранная платформа по-прежнему управляет полным
+списком UFW rules и глобальной конфигурацией Nginx. Если last.international
+не выбран, его `app_directories` пропускаются; общий Nginx при выбранной
+платформе всё равно запускается и применяет обработчики.
+
+Сертификаты выбираются отдельно от исходного реестра:
+
+- last.international или включённый мониторинг выбирает прежний lineage
+  `last.international` целиком, включая Grafana в SAN;
+- Lewo выбирает прежние независимые `lewo.app` и `test.lewo.app`;
+- если владельцев нет, Certbot не запускается, даже при
+  `site_manage_certificates: true`: fallback на `certbot_domains` не используется.
+
+Поля и SAN выбранных сертификатов сохраняются. Поэтому при выключенном last
+и включённом мониторинге общий сертификат всё ещё включает last и www:
+состав существующего lineage не сокращается. Исходный `certbot_certificates`
+остаётся полным и доступен отдельным плейбукам.
+
+Для настройки только Lewo на подготовленном сервере можно оставить:
+
+```yaml
+site_manage_platform: false
+site_manage_last: false
+site_manage_lewo: true
+site_manage_certificates: true
+site_manage_monitoring: false
+```
+
+Затем используется обычный `ansible/playbooks/site.yml`. Для отдельного хоста
+эти плоские переменные можно переопределить в его `host_vars`.
+Проверяются YAML boolean `true`/`false`; для CLI также допустимы строки
+`true`/`false`. Опечатка останавливает play до настройки компонентов.
+
+Отключение платформы предполагает уже подготовленные Docker, Nginx, пользователей
+и firewall. При отключённом Certbot требуемые сертификаты должны уже существовать.
+Для разрешённого deployment Lewo сохраняется зависимость от готовой внешней
+сети мониторинга; отключённый выбор мониторинга не создаёт её автоматически.
+Выбранный мониторинг продолжает наблюдать настроенные targets, включая уже
+работающие сайты, даже если их настройка пропущена.
+
+Новые переключатели применяются только к `site.yml`. Отдельные плейбуки
+`platform.yml`, `last.yml`, `lewo.yml`, `monitoring.yml`, release/rollback и
+bootstrap сохраняют собственные точки входа. В `bootstrap_full.yml`
+переключатели действуют только на этап `site.yml`; bootstrap выполняется как
+прежде. Существующие `certbot_enabled`, `monitoring_enabled` и все ограничения
+релиза Lewo также продолжают действовать.
 
 ## Роли и точки входа
 
@@ -132,7 +207,7 @@ Lewo или мониторинга и не выпускает их отдель�
 upstream — `127.0.0.1:4000`.
 
 `lewo_deployment_enabled`, release/rollback approval и все ограничения Lewo
-сохранены. Почтовый сервер и новые переключатели компонентов не добавлены.
+сохранены. Почтовый сервер не добавлен.
 
 Отдельный плейбук Lewo для подготовленного сервера:
 
@@ -168,6 +243,10 @@ CI проверяет синтаксис всех плейбуков, отклю
 с отключённой ролью мониторинга. `test_playbook_composition.py` использует
 только локальный `--list-tasks`, чтобы проверить порядок установки и отсутствие
 задач сайтов/сертификатов в платформе и переустановки Nginx в мониторинге.
+`test_site_components.py` проверяет реальные условия выбора в `site.yml` с
+локальными ролями-заглушками, состав сертификатов и исходный порядок при всех
+включённых компонентах. Дополнительно настоящий `site.yml` проверяется на
+localhost со всеми выключенными компонентами и с запрещённым релизом Lewo.
 
 Запуск `--check` с production inventory всё равно подключается к серверу.
 Для локальных проверок следует использовать `ansible/tests/inventory.yml`.

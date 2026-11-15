@@ -10,14 +10,11 @@
 
     # Full installation starts nginx after publishing the last.international
     # vhost. This standalone entry point only manages the shared server.
-    - name: Ensure shared nginx service is enabled and started
-      ansible.builtin.service:
+    - name: Start shared nginx and apply infrastructure handlers
+      ansible.builtin.import_role:
         name: nginx
-        enabled: true
-        state: started
-
-    - name: Apply pending infrastructure handlers
-      ansible.builtin.meta: flush_handlers
+        tasks_from: service
+        public: true
 
     - name: Finalize server infrastructure
       ansible.builtin.import_tasks: tasks/platform-finalize.yml

@@ -4,29 +4,62 @@
   become: true
   gather_facts: true
 
+  pre_tasks:
+    - name: Select components and certificate owners
+      ansible.builtin.import_tasks: tasks/site-selection.yml
+
   tasks:
     - name: Prepare server infrastructure
       ansible.builtin.import_tasks: tasks/platform-prepare.yml
+      vars:
+        platform_manage_app_directories: "{{ site_manage_last }}"
+      when: site_manage_platform | bool
+
+    - name: Prepare last.international directories on an existing platform
+      ansible.builtin.import_role:
+        name: app_dirs
+        public: true
+      when:
+        - not site_manage_platform | bool
+        - site_manage_last | bool
+
+    - name: Start shared nginx when last.international is not selected
+      ansible.builtin.import_role:
+        name: nginx
+        tasks_from: service
+        public: true
+      when:
+        - site_manage_platform | bool
+        - not site_manage_last | bool
 
     - name: Configure last.international on the prepared nginx server
       ansible.builtin.import_role:
         name: last_site
         tasks_from: vhost
         public: true
+      when: site_manage_last | bool
 
-    - name: Manage all configured certificate lineages
+    - name: Manage selected certificate lineages
       ansible.builtin.import_role:
         name: certbot
         public: true
+      vars:
+        certbot_certificates: "{{ site_selected_certificates }}"
+      when:
+        - site_manage_certificates | bool
+        - site_selected_certificates | length > 0
 
     - name: Apply Lewo application policy after shared certificates
       ansible.builtin.import_role:
         name: lewo_site
         tasks_from: application
         public: true
+      when: site_manage_lewo | bool
 
     - name: Configure monitoring
       ansible.builtin.import_tasks: tasks/monitoring.yml
+      when: site_manage_monitoring | bool
 
     - name: Finalize server infrastructure
       ansible.builtin.import_tasks: tasks/platform-finalize.yml
+      when: site_manage_platform | bool

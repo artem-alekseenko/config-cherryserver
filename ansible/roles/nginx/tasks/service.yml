@@ -1,0 +1,9 @@
+---
+- name: Ensure shared nginx service is enabled and started
+  ansible.builtin.service:
+    name: nginx
+    enabled: true
+    state: started
+
+- name: Apply pending infrastructure handlers
+  ansible.builtin.meta: flush_handlers

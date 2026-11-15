@@ -19,6 +19,7 @@
   ansible.builtin.import_role:
     name: app_dirs
     public: true
+  when: platform_manage_app_directories | default(true) | bool
 
 - name: Configure firewall
   ansible.builtin.import_role:

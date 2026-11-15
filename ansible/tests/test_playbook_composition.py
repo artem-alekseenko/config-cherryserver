@@ -16,7 +16,7 @@ PREPARE_ROLES = [
 ]
 
 
-class PlaybookCompositionTests(unittest.TestCase):
+class AnsiblePlaybookTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.directory = tempfile.TemporaryDirectory(prefix="cherryserver-composition-")
@@ -72,10 +72,13 @@ class PlaybookCompositionTests(unittest.TestCase):
                 roles.append(match[1])
         return roles
 
-    def test_full_site_keeps_installation_order(self):
+
+class PlaybookCompositionTests(AnsiblePlaybookTests):
+    def test_full_site_lists_installation_and_existing_platform_branches(self):
         self.assertEqual(
             self.role_order("site.yml"),
-            PREPARE_ROLES + ["last_site", "certbot", "lewo_app", "monitoring", "unattended_upgrades"],
+            # --list-tasks also lists the conditional directory/service branches.
+            PREPARE_ROLES + ["app_dirs", "nginx", "last_site", "certbot", "lewo_app", "monitoring", "unattended_upgrades"],
         )
 
     def test_bootstrap_keeps_http_certificate_order(self):
