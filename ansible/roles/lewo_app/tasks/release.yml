@@ -104,8 +104,9 @@
     that:
       - lewo_tls_files.results | map(attribute='stat.exists') | min
     fail_msg: >-
-      Lewo TLS files do not exist. Keep lewo_tls_enabled=false, publish the
-      HTTP-only ACME bootstrap, and obtain the independent lewo.app lineage first.
+      Lewo TLS files do not exist. Keep lewo_tls_enabled=false until the
+      independent certbot lineage lewo.app is present. Do not publish the
+      application proxy before those files exist.
   when: lewo_tls_enabled | bool
 
 - name: Lewo | Render bounded TLS nginx configuration

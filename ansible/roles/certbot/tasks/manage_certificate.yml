@@ -32,8 +32,10 @@
   ansible.builtin.set_fact:
     certbot_lineage_domain_argv: >-
       {{ certbot_certificate.domains | map('regex_replace', '^(.*)$', '-d=\1') | list }}
+    # Do not use \s here. In this folded scalar Jinja leaves a literal "s"
+    # exclusion, so "last.international" is parsed as "la".
     certbot_lineage_current_domains: >-
-      {{ (certbot_lineage_sans.stdout | default('')) | regex_findall('DNS:([^,\\s]+)') | sort }}
+      {{ (certbot_lineage_sans.stdout | default('')) | regex_findall('DNS:([^, ]+)') | sort }}
     certbot_lineage_desired_domains: "{{ certbot_certificate.domains | sort }}"
   changed_when: false
 
