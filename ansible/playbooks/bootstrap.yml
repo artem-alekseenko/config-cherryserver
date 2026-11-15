@@ -18,13 +18,20 @@
 
     nginx_disable_default_site: false
 
-  roles:
-    - role: users
-    - role: common
-    - role: docker
-    - role: app_dirs
-    - role: ufw
-    - role: ssh_hardening
-    - role: last_site
-    - role: certbot
-    - role: unattended_upgrades
+  tasks:
+    - name: Prepare server infrastructure
+      ansible.builtin.import_tasks: tasks/platform-prepare.yml
+
+    - name: Configure HTTP-only last.international on the prepared nginx server
+      ansible.builtin.import_role:
+        name: last_site
+        tasks_from: vhost
+        public: true
+
+    - name: Manage all configured certificate lineages
+      ansible.builtin.import_role:
+        name: certbot
+        public: true
+
+    - name: Finalize server infrastructure
+      ansible.builtin.import_tasks: tasks/platform-finalize.yml

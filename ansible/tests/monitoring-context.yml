@@ -1,0 +1,44 @@
+---
+- name: Verify standalone monitoring context without changing the host
+  hosts: localhost
+  become: false
+  gather_facts: false
+  vars_files:
+    - ../inventory/production/group_vars/web/nginx.yml
+    - ../inventory/production/group_vars/web/last.yml
+    - ../inventory/production/group_vars/web/monitoring.yml
+    - ../inventory/production/group_vars/web/lewo.yml
+  tasks:
+    - name: Load the standalone nginx context
+      ansible.builtin.import_role:
+        name: nginx
+        tasks_from: context
+        public: true
+
+    - name: Import disabled monitoring to expose its defaults without mutations
+      ansible.builtin.import_tasks: ../playbooks/tasks/monitoring.yml
+      vars:
+        monitoring_enabled: false
+
+    - name: Assert nginx.org ownership and shared Grafana certificate
+      ansible.builtin.assert:
+        that:
+          - nginx_worker_group == 'nginx'
+          - monitoring_basic_auth_htpasswd_group == 'nginx'
+          - "'server_name grafana.last.international;' in lookup('template', '../roles/monitoring/templates/nginx-grafana-site.conf.j2')"
+          - "'ssl_certificate /etc/letsencrypt/live/last.international/fullchain.pem;' in lookup('template', '../roles/monitoring/templates/nginx-grafana-site.conf.j2')"
+
+    - name: Assert Ubuntu package ownership remains supported
+      ansible.builtin.assert:
+        that:
+          - nginx_worker_group == 'www-data'
+          - monitoring_basic_auth_htpasswd_group == 'www-data'
+      vars:
+        nginx_package_source: ubuntu
+
+    - name: Assert explicit nginx group overrides remain supported
+      ansible.builtin.assert:
+        that:
+          - monitoring_basic_auth_htpasswd_group == 'custom-nginx'
+      vars:
+        nginx_worker_group: custom-nginx

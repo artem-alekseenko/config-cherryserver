@@ -1,0 +1,4 @@
+---
+# A task-free entry point exposes nginx defaults and handlers to standalone
+# consumers without installing packages or changing global/site configuration.
+[]

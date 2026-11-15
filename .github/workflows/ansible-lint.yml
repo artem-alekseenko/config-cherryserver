@@ -108,7 +108,9 @@ jobs:
           set -Eeuo pipefail
           uv run --locked ansible-playbook -i ansible/tests/inventory.yml ansible/tests/disabled.yml
           uv run --locked ansible-playbook -i ansible/tests/inventory.yml ansible/tests/lewo-site.yml
+          uv run --locked ansible-playbook -i ansible/tests/inventory.yml ansible/tests/monitoring-context.yml
           uv run --locked ansible-playbook -i ansible/tests/inventory.yml ansible/tests/render-templates.yml
+          uv run --locked python ansible/tests/test_playbook_composition.py
 
       - name: Assert immutable release and scan repository for obvious secrets
         shell: bash

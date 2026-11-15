@@ -22,6 +22,4 @@
         public: true
 
     - name: Configure monitoring after release
-      ansible.builtin.import_role:
-        name: monitoring
-        public: true
+      ansible.builtin.import_tasks: tasks/monitoring.yml

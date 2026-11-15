@@ -4,7 +4,12 @@
   become: true
   gather_facts: true
 
-  roles:
-    - role: lewo_site
-    - role: monitoring
+  tasks:
+    - name: Configure Lewo certificates and guarded application
+      ansible.builtin.import_role:
+        name: lewo_site
+        public: true
+
+    - name: Configure monitoring after an enabled Lewo deployment
+      ansible.builtin.import_tasks: tasks/monitoring.yml
       when: lewo_deployment_enabled | bool

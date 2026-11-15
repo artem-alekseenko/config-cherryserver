@@ -1,0 +1,36 @@
+---
+- name: Configure server users
+  ansible.builtin.import_role:
+    name: users
+    public: true
+
+- name: Install common packages
+  ansible.builtin.import_role:
+    name: common
+    public: true
+
+- name: Configure Docker
+  ansible.builtin.import_role:
+    name: docker
+    public: true
+
+# These directories require the users above and retain their original position.
+- name: Prepare configured application directories
+  ansible.builtin.import_role:
+    name: app_dirs
+    public: true
+
+- name: Configure firewall
+  ansible.builtin.import_role:
+    name: ufw
+    public: true
+
+- name: Configure SSH hardening
+  ansible.builtin.import_role:
+    name: ssh_hardening
+    public: true
+
+- name: Configure shared nginx server
+  ansible.builtin.import_role:
+    name: nginx
+    public: true

@@ -1,0 +1,6 @@
+---
+# Keep automatic updates after sites and monitoring in the full installation.
+- name: Configure unattended upgrades
+  ansible.builtin.import_role:
+    name: unattended_upgrades
+    public: true

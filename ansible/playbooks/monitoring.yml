@@ -1,0 +1,15 @@
+---
+- name: Configure monitoring on an existing web VPS
+  hosts: web
+  become: true
+  gather_facts: true
+
+  tasks:
+    - name: Load shared nginx defaults without changing the server
+      ansible.builtin.import_role:
+        name: nginx
+        tasks_from: context
+        public: true
+
+    - name: Apply monitoring configuration
+      ansible.builtin.import_tasks: tasks/monitoring.yml

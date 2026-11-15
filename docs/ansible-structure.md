@@ -34,10 +34,68 @@ last.international, управляет default site, запускает Nginx и
 обработчики. Шаблон сайта и его defaults перенесены в `last_site`.
 Имена `nginx_*` сохранены для совместимости с inventory и bootstrap overrides.
 
-`site.yml` и `bootstrap.yml` вызывают `last_site` вместо прежней роли `nginx`.
-Последовательность операций, пути файлов и конфигурация сайта сохранены.
+В общей установке `site.yml` и `bootstrap.yml` сначала подготавливают Nginx
+вместе с платформой, затем используют `last_site/tasks/vhost.yml` без повторной
+установки пакета. Отдельный `last.yml` по-прежнему использует полную роль
+`last_site`. Последовательность операций, пути файлов и конфигурация сохранены.
 `bootstrap_full.yml`, release/rollback Lewo и production apply/drift workflows
 сохраняют прежние точки входа.
+
+## Платформа и мониторинг
+
+```bash
+uv run --locked ansible-playbook ansible/playbooks/platform.yml
+uv run --locked ansible-playbook ansible/playbooks/monitoring.yml
+```
+
+`platform.yml` управляет общей инфраструктурой: пользователями, пакетами,
+Docker, существующими `app_directories`, firewall, SSH, глобальной
+конфигурацией и службой Nginx, unattended upgrades. Он не создаёт виртуальные
+хосты сайтов, не выпускает сертификаты и не устанавливает мониторинг.
+Существующие каталоги `/srv/apps` и `/srv/apps/space` остаются на прежних путях
+и с прежними владельцами; их параметры по-прежнему хранятся в `last.yml` inventory.
+
+Чтобы сохранить исходный порядок полной установки, общие операции вынесены
+в статически импортируемые списки задач:
+
+| Список задач | Назначение |
+| --- | --- |
+| `playbooks/tasks/platform-prepare.yml` | users → common → Docker → app_dirs → UFW → SSH → Nginx |
+| `playbooks/tasks/monitoring.yml` | Полная существующая роль мониторинга |
+| `playbooks/tasks/platform-finalize.yml` | Unattended upgrades |
+
+`platform.yml` применяет подготовку, запускает Nginx, применяет обработчики и
+завершает настройку unattended upgrades. В полной установке `site.yml`
+подключает те же списки в прежней последовательности:
+
+```text
+platform-prepare → last vhost → все сертификаты → приложение Lewo
+                → monitoring → platform-finalize
+```
+
+`bootstrap.yml` сохраняет HTTP-only overrides и порядок
+`platform-prepare → last HTTP vhost → все сертификаты → platform-finalize`.
+`bootstrap_full.yml` по-прежнему запускает bootstrap, затем полную настройку.
+Общие списки задач выполняются в том же play, поэтому сохраняются контекст
+переменных и явный flush обработчиков после настройки vhost.
+
+`monitoring.yml` запускает только мониторинг на подготовленном сервере.
+Он загружает defaults и обработчики Nginx через пустую точку входа
+`nginx/tasks/context.yml`; это не устанавливает пакеты и не меняет Nginx.
+Так сохраняется корректная группа htpasswd (`nginx` для nginx.org,
+`www-data` для Ubuntu), в том числе при отдельном запуске мониторинга.
+Настройки Grafana, Prometheus, экспортёров, алертов и сетей не изменены.
+Роль мониторинга по-прежнему управляет своим Grafana vhost и stub_status Nginx.
+
+Для мониторинга уже должны быть готовы Docker, Nginx и общий сертификат
+last.international с SAN `grafana.last.international`, выдаваемый существующим
+bootstrap/site/last-путём. Сам `monitoring.yml` сертификаты не выпускает.
+Для разрешённого релиза Lewo также должна заранее существовать внешняя сеть
+мониторинга: на новом сервере сначала выполняется bootstrap/full-настройка
+с выключенным приложением или отдельно настраивается мониторинг.
+Порядок приложения и мониторинга в `site.yml` и `lewo-release.yml` сохранён.
+
+## Сайты
 
 `lewo_site` объединяет выбор сертификатов `lewo.app` и `test.lewo.app`, вызов
 существующей роли `certbot` для этих двух lineages и существующую роль
@@ -91,7 +149,7 @@ uv run --locked ansible-playbook ansible/playbooks/lewo.yml
 
 Если deployment включён, роль `lewo_app` требует прежнее release approval,
 неизменяемые образы, проверенные метрики, секреты и остальные release inputs.
-После приложения плейбук применяет мониторинг для подключения Lewo. Для этого
+После приложения плейбук применяет общий список задач мониторинга для подключения Lewo. Для этого
 режима уже должны существовать Docker, Nginx и внешняя сеть мониторинга;
 плейбук не устанавливает общую инфраструктуру с нуля. Предпочтительной точкой
 входа для явного релиза остаётся `lewo-release.yml` с прежними pre_tasks.
@@ -106,6 +164,10 @@ CI проверяет синтаксис всех плейбуков, отклю
 Тест `ansible/tests/lewo-site.yml` проверяет выбор сертификатов и отказы при
 неполном наборе lineages, отсутствии approval и placeholder-образах. Он
 не выпускает сертификаты и не запускает приложение.
+`ansible/tests/monitoring-context.yml` проверяет defaults и рендеринг Grafana
+с отключённой ролью мониторинга. `test_playbook_composition.py` использует
+только локальный `--list-tasks`, чтобы проверить порядок установки и отсутствие
+задач сайтов/сертификатов в платформе и переустановки Nginx в мониторинге.
 
 Запуск `--check` с production inventory всё равно подключается к серверу.
 Для локальных проверок следует использовать `ansible/tests/inventory.yml`.

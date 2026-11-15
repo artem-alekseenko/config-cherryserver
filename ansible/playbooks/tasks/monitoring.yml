@@ -1,0 +1,5 @@
+---
+- name: Configure monitoring
+  ansible.builtin.import_role:
+    name: monitoring
+    public: true

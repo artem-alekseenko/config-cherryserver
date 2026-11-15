@@ -4,17 +4,21 @@
   become: true
   gather_facts: true
 
-  roles:
-    - role: users
-    - role: common
-    - role: docker
-    - role: app_dirs
-    - role: ufw
-    - role: ssh_hardening
-    - role: last_site
-    - role: certbot
-
   tasks:
+    - name: Prepare server infrastructure
+      ansible.builtin.import_tasks: tasks/platform-prepare.yml
+
+    - name: Configure last.international on the prepared nginx server
+      ansible.builtin.import_role:
+        name: last_site
+        tasks_from: vhost
+        public: true
+
+    - name: Manage all configured certificate lineages
+      ansible.builtin.import_role:
+        name: certbot
+        public: true
+
     - name: Apply Lewo application policy after shared certificates
       ansible.builtin.import_role:
         name: lewo_site
@@ -22,11 +26,7 @@
         public: true
 
     - name: Configure monitoring
-      ansible.builtin.import_role:
-        name: monitoring
-        public: true
+      ansible.builtin.import_tasks: tasks/monitoring.yml
 
-    - name: Configure unattended upgrades
-      ansible.builtin.import_role:
-        name: unattended_upgrades
-        public: true
+    - name: Finalize server infrastructure
+      ansible.builtin.import_tasks: tasks/platform-finalize.yml

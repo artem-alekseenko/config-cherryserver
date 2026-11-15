@@ -1,0 +1,23 @@
+---
+- name: Configure shared web VPS infrastructure
+  hosts: web
+  become: true
+  gather_facts: true
+
+  tasks:
+    - name: Prepare server infrastructure
+      ansible.builtin.import_tasks: tasks/platform-prepare.yml
+
+    # Full installation starts nginx after publishing the last.international
+    # vhost. This standalone entry point only manages the shared server.
+    - name: Ensure shared nginx service is enabled and started
+      ansible.builtin.service:
+        name: nginx
+        enabled: true
+        state: started
+
+    - name: Apply pending infrastructure handlers
+      ansible.builtin.meta: flush_handlers
+
+    - name: Finalize server infrastructure
+      ansible.builtin.import_tasks: tasks/platform-finalize.yml

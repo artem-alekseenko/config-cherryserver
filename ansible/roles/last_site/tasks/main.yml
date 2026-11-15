@@ -4,36 +4,5 @@
     name: nginx
     public: true
 
-- name: Ensure site config exists
-  ansible.builtin.template:
-    src: site.conf.j2
-    dest: "/etc/nginx/sites-available/{{ nginx_site_name }}"
-    owner: root
-    group: root
-    mode: "0644"
-    backup: true
-  notify: validate and reload nginx
-
-- name: Ensure site is enabled
-  ansible.builtin.file:
-    src: "/etc/nginx/sites-available/{{ nginx_site_name }}"
-    dest: "/etc/nginx/sites-enabled/{{ nginx_site_name }}"
-    state: link
-    force: true
-  notify: validate and reload nginx
-
-- name: Optionally disable default nginx site
-  ansible.builtin.file:
-    path: /etc/nginx/sites-enabled/default
-    state: absent
-  when: nginx_disable_default_site | bool
-  notify: validate and reload nginx
-
-- name: Ensure nginx service is enabled and started
-  ansible.builtin.service:
-    name: nginx
-    enabled: true
-    state: started
-
-- name: Apply pending nginx config changes immediately
-  ansible.builtin.meta: flush_handlers
+- name: Configure last.international virtual host
+  ansible.builtin.import_tasks: vhost.yml
