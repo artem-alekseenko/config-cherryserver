@@ -8,6 +8,13 @@
     - name: Select components and certificate owners
       ansible.builtin.import_tasks: tasks/site-selection.yml
 
+    - name: Check Lewo approval before changing selected components
+      ansible.builtin.import_role:
+        name: lewo_site
+        tasks_from: approval
+        public: true
+      when: site_manage_lewo | bool
+
   tasks:
     - name: Prepare server infrastructure
       ansible.builtin.import_tasks: tasks/platform-prepare.yml

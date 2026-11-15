@@ -9,12 +9,6 @@
     - ../inventory/production/group_vars/web/monitoring.yml
     - ../inventory/production/group_vars/web/lewo.yml
   tasks:
-    - name: Load the standalone nginx context
-      ansible.builtin.import_role:
-        name: nginx
-        tasks_from: context
-        public: true
-
     - name: Import disabled monitoring to expose its defaults without mutations
       ansible.builtin.import_tasks: ../playbooks/tasks/monitoring.yml
       vars:

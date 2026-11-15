@@ -90,7 +90,7 @@
         - name: Assert failure came from the existing approval gate
           ansible.builtin.assert:
             that:
-              - ansible_failed_task.name == 'Lewo | Validate explicitly approved immutable release'
+              - ansible_failed_task.name == 'Lewo site | Require approval before configuration changes'
               - ansible_failed_result.assertion == 'lewo_release_approved | bool'
 
     - name: Verify approval alone cannot release placeholder images
@@ -112,3 +112,30 @@
             that:
               - ansible_failed_task.name == 'Lewo | Validate explicitly approved immutable release'
               - "ansible_failed_result.assertion is search('^lewo_app_image is match')"
+
+    - name: Verify backup client images also require an immutable digest
+      block:
+        - name: Attempt a release with valid application pins but a placeholder backup client
+          ansible.builtin.include_role:
+            name: lewo_site
+            tasks_from: application
+          vars:
+            lewo_deployment_enabled: true
+            lewo_release_approved: true
+            lewo_app_image: registry.example/lewo/app@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+            lewo_postgres_image: registry.example/postgres@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+            lewo_otel_collector_image: registry.example/otel@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+            lewo_alloy_image: registry.example/alloy@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+            lewo_loki_image: registry.example/loki@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+            lewo_tempo_image: registry.example/tempo@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+            lewo_minio_client_image: minio/mc@sha256:<owner-supplied>
+
+        - name: Reject unexpected acceptance of the backup client placeholder
+          ansible.builtin.fail:
+            msg: An immutable backup client image must be required.
+      rescue:
+        - name: Assert failure came from the backup client digest gate
+          ansible.builtin.assert:
+            that:
+              - ansible_failed_task.name == 'Lewo | Validate explicitly approved immutable release'
+              - "ansible_failed_result.assertion is search('^lewo_minio_client_image is match')"

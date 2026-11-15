@@ -33,7 +33,15 @@ certbot and is not an application release.
    checks this before rendering a TLS server and publishes the proxy only after
    direct `/live` and `/ready` succeed.
 9. Apply only after another explicit approval, with both deployment and release
-   switches true. Ordinary `site.yml` cannot promote an application digest.
+   switches true. With committed defaults, ordinary `site.yml` does not publish
+   the application. Explicitly overriding both flags also enables the guarded
+   application path there; use `lewo-release.yml` for an intentional release.
+
+Before the first application release, configure monitoring while deployment
+remains disabled so its external Docker network exists. The application role
+checks this dependency before writing its files. All runtime images, including
+the MinIO backup client, require immutable digests. Ordinary configuration
+updates are documented in [manual apply](manual-apply.md).
 
 The release order is PostgreSQL health → explicit migrations → LOGIN roles →
 catalogue import → catalogue/experiment assertions → app. It records previous

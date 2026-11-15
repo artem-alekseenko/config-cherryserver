@@ -1,0 +1,33 @@
+---
+- name: Site | Validate component switches
+  ansible.builtin.assert:
+    that:
+      - lookup('vars', item) is boolean or lookup('vars', item) in ['true', 'false']
+    fail_msg: "{{ item }} must be a YAML boolean or the CLI string true/false."
+  loop:
+    - site_manage_platform
+    - site_manage_last
+    - site_manage_lewo
+    - site_manage_certificates
+    - site_manage_monitoring
+
+- name: Site | Resolve certificate owners selected for this run
+  ansible.builtin.set_fact:
+    site_certificate_names: >-
+      {{ ([nginx_site_name] if (site_manage_last | bool)
+           or ((site_manage_monitoring | bool) and (monitoring_enabled | bool)) else [])
+         + (['lewo.app', 'test.lewo.app'] if (site_manage_lewo | bool) else []) }}
+
+- name: Site | Select certificate definitions without changing inventory
+  ansible.builtin.set_fact:
+    site_selected_certificates: >-
+      {{ certbot_certificates | selectattr('cert_name', 'in', site_certificate_names) | list }}
+
+- name: Site | Require the selected certificate definitions
+  ansible.builtin.assert:
+    that:
+      - site_selected_certificates | map(attribute='cert_name') | list | sort == site_certificate_names | sort
+    fail_msg: The selected components require their existing certificate definitions.
+  when:
+    - site_manage_certificates | bool
+    - certbot_enabled | bool

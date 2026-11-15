@@ -1,6 +1,7 @@
 """Exercise the real site orchestration locally with non-mutating role stubs."""
 
 import json
+from itertools import product
 from pathlib import Path
 import shutil
 import subprocess
@@ -52,6 +53,13 @@ class SiteComponentTests(composition.AnsiblePlaybookTests):
                     task += "  when: monitoring_enabled | bool\n"
                 (directory / f"{entry}.yml").write_text(task)
 
+        # Keep the real early approval guard even when application work is stubbed.
+        shutil.copy2(
+            composition.ROOT / "ansible/roles/lewo_site/tasks/approval.yml",
+            cls.stub_roles / "lewo_site/tasks/approval.yml",
+        )
+        (cls.stub_roles / "nginx/tasks/context.yml").write_text("---\n[]\n")
+
         source = (cls.playbooks / "site.yml").read_text()
         source = source.replace("gather_facts: true", "gather_facts: false")
         source += """
@@ -98,6 +106,10 @@ class SiteComponentTests(composition.AnsiblePlaybookTests):
         self.assertEqual(evidence["executed"], expected_roles)
         self.assertEqual([x["cert_name"] for x in evidence["selected"]], expected_certificates)
         self.assertEqual([x["cert_name"] for x in evidence["registry"]], ALL_CERTIFICATES)
+        self.assertEqual(
+            evidence["selected"],
+            [x for x in evidence["registry"] if x["cert_name"] in expected_certificates],
+        )
         self.assertFalse(evidence["deployment"])
         self.assertFalse(evidence["approval"])
         expected_seen = expected_certificates if "certbot" in expected_roles else []
@@ -177,6 +189,41 @@ class SiteComponentTests(composition.AnsiblePlaybookTests):
         result, _ = self.invoke(self.only(), real=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("changed=0", result.stdout)
+
+    def test_unapproved_release_fails_before_platform_or_certificates(self):
+        result, report = self.invoke({
+            "lewo_deployment_enabled": True, "lewo_release_approved": False,
+        })
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("before infrastructure", result.stdout)
+        self.assertNotIn("Record users without system changes", result.stdout)
+        self.assertFalse(report.exists())
+
+    def test_all_switch_combinations(self):
+        for values in product((False, True), repeat=len(SWITCHES)):
+            with self.subTest(switches=dict(zip(SWITCHES, values))):
+                platform, last, lewo, certificates, monitoring = values
+                selected = (["last.international"] if last or monitoring else [])
+                selected += ["lewo.app", "test.lewo.app"] if lewo else []
+                expected = []
+                if platform:
+                    expected = composition.PREPARE_ROLES.copy()
+                    if not last:
+                        expected.remove("app_dirs")
+                        expected.append("nginx_service")
+                elif last:
+                    expected.append("app_dirs")
+                if last:
+                    expected.append("last_site")
+                if certificates and selected:
+                    expected.append("certbot")
+                if lewo:
+                    expected.append("lewo_site")
+                if monitoring:
+                    expected.append("monitoring")
+                if platform:
+                    expected.append("unattended_upgrades")
+                self.run_selection(dict(zip(SWITCHES, values)), expected, selected)
 
     def test_real_site_still_rejects_an_unapproved_lewo_release(self):
         overrides = self.only("site_manage_lewo") | {

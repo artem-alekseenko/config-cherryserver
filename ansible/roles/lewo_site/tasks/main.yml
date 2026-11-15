@@ -1,4 +1,7 @@
 ---
+- name: Lewo site | Check approval before managing certificates
+  ansible.builtin.import_tasks: approval.yml
+
 - name: Lewo site | Select independent certificate lineages
   ansible.builtin.import_tasks: select_certificates.yml
 

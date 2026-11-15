@@ -1,4 +1,10 @@
 ---
+- name: Load shared nginx defaults without changing the server
+  ansible.builtin.import_role:
+    name: nginx
+    tasks_from: context
+    public: true
+
 - name: Configure monitoring
   ansible.builtin.import_role:
     name: monitoring

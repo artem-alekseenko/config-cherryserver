@@ -1,0 +1,30 @@
+---
+- name: Lewo | Check Docker Compose availability
+  ansible.builtin.command:
+    argv: [docker, compose, version, --short]
+  changed_when: false
+  check_mode: false
+
+- name: Lewo | Inspect required external monitoring network
+  ansible.builtin.command:
+    argv: [docker, network, inspect, "{{ monitoring_docker_network_name }}"]
+  register: lewo_monitoring_network
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Lewo | Require the existing external monitoring network
+  ansible.builtin.assert:
+    that:
+      - lewo_monitoring_network.rc == 0
+    fail_msg: >-
+      Lewo requires the existing external Docker network
+      {{ monitoring_docker_network_name }} before application configuration.
+      Configure monitoring first with lewo_deployment_enabled=false;
+      selecting monitoring later in site.yml does not create this network in advance.
+
+- name: Lewo | Validate existing nginx before application configuration
+  ansible.builtin.command:
+    argv: [nginx, -t]
+  changed_when: false
+  check_mode: false

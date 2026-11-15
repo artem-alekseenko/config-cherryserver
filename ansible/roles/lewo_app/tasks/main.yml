@@ -35,6 +35,7 @@
       - lewo_alloy_image is match('^.+@sha256:[0-9a-f]{64}$')
       - lewo_loki_image is match('^.+@sha256:[0-9a-f]{64}$')
       - lewo_tempo_image is match('^.+@sha256:[0-9a-f]{64}$')
+      - lewo_minio_client_image is match('^.+@sha256:[0-9a-f]{64}$')
       - lewo_image_scan_status == 'passed'
       - lewo_sbom_sha256 is match('^[0-9a-f]{64}$')
       - monitoring_lewo_verified_expressions.identity_mapping_conflict | length > 0
@@ -126,6 +127,10 @@
       Loki, and Tempo require separately named object-store buckets.
     quiet: true
   no_log: true
+  when: lewo_deployment_enabled | bool
+
+- name: Lewo | Verify existing release dependencies before writing files
+  ansible.builtin.import_tasks: prerequisites.yml
   when: lewo_deployment_enabled | bool
 
 - name: Lewo | Prepare and release approved topology

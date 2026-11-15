@@ -1,0 +1,75 @@
+---
+- name: Verify Lewo dependency checks using local fake executables
+  hosts: localhost
+  become: false
+  gather_facts: false
+  vars:
+    monitoring_docker_network_name: monitoring-test-only
+  tasks:
+    - name: Create isolated test directory
+      ansible.builtin.tempfile:
+        state: directory
+        prefix: cherryserver-dependency-tests-
+      register: dependency_test_dir
+
+    - name: Exercise read-only dependency checks without real Docker or nginx
+      block:
+        - name: Install local fake Docker command
+          ansible.builtin.copy:
+            dest: "{{ dependency_test_dir.path }}/docker"
+            mode: "0700"
+            content: |
+              #!/bin/sh
+              if [ "$1 $2" = 'compose version' ]; then
+                echo 'test-compose-version'
+                exit 0
+              fi
+              if [ "$1 $2 $3" = 'network inspect monitoring-test-only' ]; then
+                if [ "$DEPENDENCY_TEST_NETWORK" = 'present' ]; then
+                  echo '[]'
+                  exit 0
+                fi
+                exit 1
+              fi
+              exit 99
+
+        - name: Install local fake nginx command
+          ansible.builtin.copy:
+            dest: "{{ dependency_test_dir.path }}/nginx"
+            mode: "0700"
+            content: |
+              #!/bin/sh
+              [ "$1" = '-t' ]
+
+        - name: Verify missing external network stops release preparation
+          block:
+            - name: Check dependencies with a missing test network
+              ansible.builtin.import_role:
+                name: lewo_app
+                tasks_from: prerequisites
+              environment:
+                PATH: "{{ dependency_test_dir.path }}:{{ lookup('env', 'PATH') }}"
+                DEPENDENCY_TEST_NETWORK: missing
+
+            - name: Reject unexpected acceptance of a missing network
+              ansible.builtin.fail:
+                msg: The application must require an existing monitoring network.
+          rescue:
+            - name: Assert failure came from the network prerequisite
+              ansible.builtin.assert:
+                that:
+                  - ansible_failed_task.name == 'Lewo | Require the existing external monitoring network'
+
+        - name: Verify existing prerequisites pass without changes
+          ansible.builtin.import_role:
+            name: lewo_app
+            tasks_from: prerequisites
+          environment:
+            PATH: "{{ dependency_test_dir.path }}:{{ lookup('env', 'PATH') }}"
+            DEPENDENCY_TEST_NETWORK: present
+
+      always:
+        - name: Remove isolated fake executables
+          ansible.builtin.file:
+            path: "{{ dependency_test_dir.path }}"
+            state: absent
