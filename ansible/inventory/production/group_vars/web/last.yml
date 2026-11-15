@@ -1,0 +1,33 @@
+---
+nginx_site_name: last.international
+
+nginx_server_names:
+  - last.international
+  - www.last.international
+
+nginx_backend_host: 127.0.0.1
+nginx_backend_port: 4000
+
+nginx_tls_enabled: true
+nginx_http3: true
+nginx_alt_svc: 'h3=":443"; ma=86400'
+nginx_hsts_enabled: true
+nginx_hsts_value: "max-age=31536000; includeSubDomains"
+
+nginx_ssl_certificate: /etc/letsencrypt/live/last.international/fullchain.pem
+nginx_ssl_certificate_key: /etc/letsencrypt/live/last.international/privkey.pem
+nginx_ssl_options_include: /etc/letsencrypt/options-ssl-nginx.conf
+nginx_ssl_dhparam: /etc/letsencrypt/ssl-dhparams.pem
+
+nginx_disable_default_site: true
+
+app_directories:
+  - path: /srv/apps
+    owner: github-actions-user
+    group: github-actions-user
+    mode: "0755"
+
+  - path: /srv/apps/space
+    owner: github-actions-user
+    group: github-actions-user
+    mode: "0775"

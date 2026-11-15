@@ -1,0 +1,14 @@
+---
+# Nginx package source/version policy.
+nginx_package_source: nginx_org
+nginx_org_channel: mainline
+
+# Empty string means: install/update to the latest available nginx package
+# from the configured nginx.org channel.
+#
+# To pin an exact apt version, first check available versions on the server:
+#   apt-cache policy nginx
+#
+# Example:
+#   nginx_package_version: "1.29.8-1~noble"
+nginx_package_version: ""

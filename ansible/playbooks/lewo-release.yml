@@ -14,6 +14,14 @@
           Lewo release is closed. Set lewo_deployment_enabled=true and pass
           lewo_release_approved=true only after separate production approval.
 
-  roles:
-    - role: lewo_app
-    - role: monitoring
+  tasks:
+    - name: Release Lewo through the existing application-only entry point
+      ansible.builtin.import_role:
+        name: lewo_site
+        tasks_from: application
+        public: true
+
+    - name: Configure monitoring after release
+      ansible.builtin.import_role:
+        name: monitoring
+        public: true

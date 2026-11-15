@@ -1,0 +1,36 @@
+---
+nginx_site_name: example
+
+nginx_server_names:
+  - example.com
+
+nginx_backend_host: 127.0.0.1
+nginx_backend_port: 4000
+
+nginx_tls_enabled: true
+nginx_alt_svc: ""
+nginx_hsts_enabled: false
+nginx_hsts_value: "max-age=31536000; includeSubDomains"
+
+# Browser security headers. The default CSP supports SSR applications that emit
+# inline bootstrap scripts/styles while keeping executable resources same-origin.
+nginx_content_security_policy: >-
+  default-src 'self';
+  script-src 'self' 'unsafe-inline';
+  style-src 'self' 'unsafe-inline';
+  img-src 'self' data: https:;
+  font-src 'self' data:;
+  connect-src 'self';
+  object-src 'none';
+  base-uri 'self';
+  frame-ancestors 'none';
+  form-action 'self'
+nginx_referrer_policy: strict-origin-when-cross-origin
+
+nginx_ssl_certificate: /etc/letsencrypt/live/example/fullchain.pem
+nginx_ssl_certificate_key: /etc/letsencrypt/live/example/privkey.pem
+nginx_ssl_options_include: /etc/letsencrypt/options-ssl-nginx.conf
+nginx_ssl_dhparam: /etc/letsencrypt/ssl-dhparams.pem
+
+nginx_disable_default_site: false
+certbot_webroot_path: /var/www/certbot

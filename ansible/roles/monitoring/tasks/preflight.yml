@@ -22,7 +22,7 @@
     fail_msg: >-
       Monitoring Docker image variables are not fully configured.
       Define them in inventory, preferably in
-      ansible/inventory/production/group_vars/web/versions.yml.
+      ansible/inventory/production/group_vars/web/monitoring.yml.
     success_msg: Monitoring Docker image variables are configured.
 
 - name: Monitoring | Assert Grafana admin credentials are configured

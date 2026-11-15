@@ -1,0 +1,34 @@
+---
+ufw_enabled: true
+ufw_logging: "low"
+
+ufw_default_incoming_policy: deny
+ufw_default_outgoing_policy: allow
+ufw_default_routed_policy: deny
+
+ufw_rules:
+  - rule: allow
+    name: OpenSSH
+
+  - rule: allow
+    port: "80"
+
+  - rule: allow
+    port: "443"
+
+  - rule: allow
+    proto: udp
+    port: "443"
+    comment: "Allow HTTP/3 QUIC"
+
+  - rule: allow
+    proto: tcp
+    port: "9100"
+    from_ip: "172.19.0.0/16"
+    comment: "Allow monitoring network to node_exporter"
+
+  - rule: allow
+    proto: tcp
+    port: "9113"
+    from_ip: "172.19.0.0/16"
+    comment: "Allow monitoring network to nginx_exporter"

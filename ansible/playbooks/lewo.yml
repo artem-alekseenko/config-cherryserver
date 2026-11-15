@@ -1,0 +1,10 @@
+---
+- name: Configure Lewo on an existing web VPS
+  hosts: web
+  become: true
+  gather_facts: true
+
+  roles:
+    - role: lewo_site
+    - role: monitoring
+      when: lewo_deployment_enabled | bool

@@ -1,0 +1,12 @@
+---
+- name: Lewo site | Select independent certificate lineages
+  ansible.builtin.import_tasks: select_certificates.yml
+
+- name: Lewo site | Manage only Lewo certificate lineages
+  ansible.builtin.include_role:
+    name: certbot
+  vars:
+    certbot_certificates: "{{ lewo_site_certificates }}"
+
+- name: Lewo site | Apply existing application release policy
+  ansible.builtin.import_tasks: application.yml

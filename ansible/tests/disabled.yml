@@ -4,7 +4,12 @@
   become: false
   gather_facts: false
   vars_files:
-    - ../inventory/production/group_vars/web/main.yml
-    - ../inventory/production/group_vars/web/versions.yml
+    - ../inventory/production/group_vars/web/certificates.yml
+    - ../inventory/production/group_vars/web/firewall.yml
+    - ../inventory/production/group_vars/web/last.yml
+    - ../inventory/production/group_vars/web/lewo.yml
+    - ../inventory/production/group_vars/web/monitoring.yml
+    - ../inventory/production/group_vars/web/nginx.yml
+    - ../inventory/production/group_vars/web/platform.yml
   roles:
     - role: lewo_app

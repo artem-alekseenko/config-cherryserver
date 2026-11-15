@@ -5,10 +5,16 @@
   gather_facts: false
   vars_files:
     - ../roles/nginx/defaults/main.yml
+    - ../roles/last_site/defaults/main.yml
     - ../roles/monitoring/defaults/main.yml
     - ../roles/lewo_app/defaults/main.yml
-    - ../inventory/production/group_vars/web/main.yml
-    - ../inventory/production/group_vars/web/versions.yml
+    - ../inventory/production/group_vars/web/certificates.yml
+    - ../inventory/production/group_vars/web/firewall.yml
+    - ../inventory/production/group_vars/web/last.yml
+    - ../inventory/production/group_vars/web/lewo.yml
+    - ../inventory/production/group_vars/web/monitoring.yml
+    - ../inventory/production/group_vars/web/nginx.yml
+    - ../inventory/production/group_vars/web/platform.yml
   vars:
     test_render_dir: /tmp/config-cherryserver-template-tests
     lewo_deployment_enabled: true
@@ -84,7 +90,7 @@
         - {src: ../roles/lewo_app/templates/tempo.yml.j2, dest: tempo.yml}
         - {src: ../roles/lewo_app/templates/lewo.service.j2, dest: lewo.service}
         - {src: ../roles/lewo_app/templates/release-metadata.json.j2, dest: release-metadata.json}
-        - {src: ../roles/nginx/templates/site.conf.j2, dest: last.conf}
+        - {src: ../roles/last_site/templates/site.conf.j2, dest: last.conf}
         - {src: ../roles/monitoring/templates/nginx-grafana-site.conf.j2, dest: grafana.conf}
         - {src: ../roles/monitoring/templates/prometheus.yml.j2, dest: prometheus.yml}
         - {src: ../roles/monitoring/templates/blackbox.yml.j2, dest: blackbox.yml}
@@ -138,7 +144,7 @@
         grant_login_roles_script: "{{ lookup('file', playbook_dir ~ '/../roles/lewo_app/files/grant-login-roles.sh') }}"
         fixed_contract_sources: >-
           {{ lookup('file', playbook_dir ~ '/../roles/lewo_app/defaults/main.yml')
-             ~ lookup('file', playbook_dir ~ '/../inventory/production/group_vars/web/main.yml')
+             ~ lookup('file', playbook_dir ~ '/../inventory/production/group_vars/web/lewo.yml')
              ~ lookup('file', playbook_dir ~ '/../roles/lewo_app/tasks/main.yml') }}
       no_log: true
 

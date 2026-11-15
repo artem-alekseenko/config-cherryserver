@@ -25,6 +25,6 @@
     - role: app_dirs
     - role: ufw
     - role: ssh_hardening
-    - role: nginx
+    - role: last_site
     - role: certbot
     - role: unattended_upgrades

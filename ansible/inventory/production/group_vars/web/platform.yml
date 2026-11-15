@@ -1,0 +1,44 @@
+---
+common_packages:
+  - curl
+  - ca-certificates
+  - acl
+
+managed_users:
+  - name: ansible-admin
+    comment: Ansible automation user
+    groups:
+      - sudo
+      - users
+    append_groups: true
+    shell: /bin/bash
+    create_home: true
+    sudo_nopasswd: true
+    authorized_keys:
+      - 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIH3GEzcyUwXI0Oay6xtnVc7LPYq9gZXb3KfagfLQa/3f ansible-admin@cherryserver'
+
+  - name: github-actions-user
+    comment: Application deploy user (by GitHub Actions)
+    groups:
+      - users
+    # Keep supplementary groups exact: in particular, revoke any stale
+    # membership in the root-equivalent docker group.
+    append_groups: false
+    shell: /bin/bash
+    create_home: true
+    sudo_nopasswd: false
+    authorized_keys:
+      - 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIubLKjQ765JLKmvh6GS4iidh7sQJ88j/J5vHkGz7dZK github-action@cherryserver'
+
+# Only accounts managed above are permitted to authenticate over SSH.
+ssh_hardening_allow_users: "{{ managed_users | map(attribute='name') | list }}"
+
+docker_packages:
+  - containerd.io
+  - docker-ce
+  - docker-ce-cli
+  - docker-buildx-plugin
+  - docker-compose-plugin
+
+docker_service_name: docker
+docker_repo_enabled: true

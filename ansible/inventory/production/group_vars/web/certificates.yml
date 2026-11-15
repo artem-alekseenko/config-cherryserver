@@ -1,0 +1,42 @@
+---
+certbot_enabled: true
+
+certbot_packages:
+  - certbot
+
+certbot_email: "ivanovo.cwi@gmail.com"
+certbot_domains:
+  - last.international
+  - www.last.international
+  - grafana.last.international
+
+certbot_webroot_path: /var/www/certbot
+
+certbot_agree_tos: true
+certbot_no_eff_email: true
+certbot_force_renewal: false
+certbot_staging: false
+
+# Certificate issuance and application TLS publication are separate steps.
+# last.international, lewo.app, and test.lewo.app are independent lineages.
+# The Lewo names are presented by standalone nginx sites. lewo_tls_enabled
+# stays false until an approved application release replaces the lewo.app site.
+certbot_certificates:
+  - cert_name: last.international
+    domains:
+      - last.international
+      - www.last.international
+      - grafana.last.international
+    issuance_enabled: true
+  - cert_name: lewo.app
+    domains:
+      - lewo.app
+      - www.lewo.app
+    issuance_enabled: true
+    publish_standalone_tls: true
+    canonical_domain: lewo.app
+  - cert_name: test.lewo.app
+    domains:
+      - test.lewo.app
+    issuance_enabled: true
+    publish_standalone_tls: true

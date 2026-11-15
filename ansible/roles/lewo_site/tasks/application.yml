@@ -1,0 +1,7 @@
+---
+# site.yml already manages all certificates. lewo-release.yml intentionally
+# keeps its existing application-only release path and approval pre_tasks.
+- name: Lewo site | Run the existing guarded application role
+  ansible.builtin.import_role:
+    name: lewo_app
+    public: true

@@ -11,8 +11,22 @@
     - role: app_dirs
     - role: ufw
     - role: ssh_hardening
-    - role: nginx
+    - role: last_site
     - role: certbot
-    - role: lewo_app
-    - role: monitoring
-    - role: unattended_upgrades
+
+  tasks:
+    - name: Apply Lewo application policy after shared certificates
+      ansible.builtin.import_role:
+        name: lewo_site
+        tasks_from: application
+        public: true
+
+    - name: Configure monitoring
+      ansible.builtin.import_role:
+        name: monitoring
+        public: true
+
+    - name: Configure unattended upgrades
+      ansible.builtin.import_role:
+        name: unattended_upgrades
+        public: true

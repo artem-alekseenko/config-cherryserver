@@ -1,0 +1,33 @@
+---
+# Monitoring project-specific overrides
+monitoring_enabled: true
+monitoring_root_dir: /srv/monitoring
+monitoring_domain: grafana.last.international
+
+# Public application URL checked by blackbox exporter.
+# This is the app domain, not the Grafana domain.
+monitoring_public_base_url: "https://last.international"
+monitoring_public_home_url: "{{ monitoring_public_base_url }}/"
+monitoring_public_healthcheck_url: "{{ monitoring_public_base_url }}/healthz"
+
+monitoring_basic_auth_username: admin
+
+monitoring_alerting_contact_point_name: telegram-cherryserver-production
+monitoring_alerting_folder_name: Cherryserver Alerts
+monitoring_alerting_rule_group_name: cherryserver-production
+
+# Fill only from observed production-candidate Collector output. Empty values
+# intentionally close release rather than guessing application metric names.
+monitoring_lewo_verified_expressions:
+  identity_mapping_conflict: ""
+  synchronization_failures: ""
+  fallback_error_ratio: ""
+  object_store_errors: ""
+
+# Monitoring Docker images.
+monitoring_prometheus_image: prom/prometheus:v3.15.0
+monitoring_blackbox_exporter_image: quay.io/prometheus/blackbox-exporter:v0.28.0
+monitoring_grafana_image: grafana/grafana:13.2.3
+monitoring_node_exporter_image: prom/node-exporter:v1.12.1
+monitoring_nginx_exporter_image: nginx/nginx-prometheus-exporter:1.5.3
+monitoring_cadvisor_image: ghcr.io/google/cadvisor:0.60.6

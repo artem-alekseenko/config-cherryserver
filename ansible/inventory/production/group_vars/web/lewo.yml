@@ -1,0 +1,92 @@
+---
+# Lewo application release stays closed in committed inventory. While this is
+# false the Lewo role does not create app directories, containers, secrets, or
+# the application proxy. Certificate presentation for lewo.app and
+# test.lewo.app is separate and remains active through the certbot role.
+lewo_deployment_enabled: false
+lewo_release_approved: false
+lewo_rollback_approved: false
+lewo_migrations_backward_compatible: false
+lewo_domain: lewo.app
+lewo_www_domain: www.lewo.app
+lewo_canonical_origin: https://lewo.app
+lewo_firebase_project_id: lewo-prod
+lewo_app_root: /srv/apps/lewo
+lewo_app_bind_host: 127.0.0.1
+lewo_app_bind_port: 18080
+lewo_docker_network_name: lewo-production
+lewo_docker_network_subnet: 172.20.0.0/24
+lewo_docker_network_gateway: 172.20.0.1
+# Docker's fixed bridge gateway is the socket peer observed by the container
+# when host nginx reaches the loopback-only published port.
+lewo_trusted_proxy_peer: 172.20.0.1
+lewo_replica_count: 1
+lewo_database_max_connections: 25
+
+# Pullable application digest is an owner prerequisite. The placeholder is
+# safe to render while disabled and is rejected before any enabled release.
+lewo_app_image: "registry/name@sha256:<64-lowercase-hex>"
+lewo_catalogue_version: 1
+lewo_catalogue_digest: 600bd8935c75057b72be7cc41d62a959018cf3a2a1f9d0f42e0d350cc7fc9d08
+lewo_catalogue_variant_count: 14
+lewo_product_mode: guided-only
+lewo_experiment_status: draft
+
+# Single source for application, stores and backup policy.
+lewo_retention:
+  application_logs_days: 60
+  traces_days: 14
+  onboarding_analytics_days: 90
+  security_audit_days: 365
+  active_store_deletion_days: 30
+  backup_deletion_days: 90
+  deleted_identity_non_rebinding_days: 180
+  previous_contract_support_days: 180
+  screen_document_cache_hours: 24
+  operation_validity_days: 7
+
+# Explicit, finite ingress bounds sized for 25 approved concurrent sessions.
+# 10 new connections/s permits a 25-session ramp without allowing an
+# unbounded post-restart socket burst; it remains an acceptance hypothesis.
+lewo_proxy_limits:
+  public_connections: 256
+  per_client_connections: 32
+  connection_rate_per_second: 10
+  connection_rate_burst: 20
+  upstream_connections: 64
+  keepalive_timeout_seconds: 30
+  client_header_timeout_seconds: 10
+  client_body_timeout_seconds: 10
+  send_timeout_seconds: 15
+  proxy_connect_timeout_seconds: 5
+  proxy_read_timeout_seconds: 15
+  proxy_send_timeout_seconds: 15
+
+lewo_tls_enabled: false
+lewo_certificate_name: lewo.app
+lewo_backup_schedule: "*-*-* 02:17:00 UTC"
+lewo_restore_drill_schedule: "*-01,04,07,10-15 04:17:00 UTC"
+lewo_backup_rpo_hours: 24
+lewo_restore_rto_hours: 4
+
+# Firebase Auth endpoints required by email/password and Google popup / redirect
+# flows. Email Link is disabled in Lewo v1. Do not remove these endpoints without
+# a separate browser verification of the remaining sign-in flows. Browser
+# validation is still an owner acceptance prerequisite.
+lewo_csp_connect_sources:
+  - https://identitytoolkit.googleapis.com
+  - https://securetoken.googleapis.com
+  - https://www.googleapis.com
+lewo_csp_frame_sources:
+  - https://lewo-prod.firebaseapp.com
+  - https://accounts.google.com
+
+# Lewo production topology. Known pins come from the reviewed Lewo release
+# topology. The remaining sink digests and the application digest are explicit
+# owner inputs and are rejected when deployment is enabled.
+lewo_postgres_image: postgres:18.4@sha256:3a82e1f56c8f0f5616a11103ac3d47e632c3938698946a7ad26da0df1334744a
+lewo_otel_collector_image: "otel/opentelemetry-collector-contrib:0.158.0@sha256:<owner-supplied>"
+lewo_alloy_image: "grafana/alloy:v1.11.3@sha256:<owner-supplied>"
+lewo_loki_image: "grafana/loki:3.5.7@sha256:<owner-supplied>"
+lewo_tempo_image: "grafana/tempo:2.9.0@sha256:<owner-supplied>"
+lewo_minio_client_image: "minio/mc:RELEASE.2026-09-26T00-00-00Z@sha256:<owner-supplied>"

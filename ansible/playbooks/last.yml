@@ -1,0 +1,28 @@
+---
+- name: Configure last.international on an existing web VPS
+  hosts: web
+  become: true
+  gather_facts: true
+
+  pre_tasks:
+    - name: Select only the last.international certificate lineage
+      ansible.builtin.set_fact:
+        last_site_certificates: >-
+          {{ certbot_certificates | selectattr('cert_name', 'equalto', nginx_site_name) | list }}
+
+    - name: Require the existing last.international certificate definition
+      ansible.builtin.assert:
+        that:
+          - last_site_certificates | length == 1
+        fail_msg: The last.international playbook requires its configured certificate lineage.
+
+  roles:
+    - role: app_dirs
+    - role: last_site
+
+  tasks:
+    - name: Manage only the last.international certificate lineage
+      ansible.builtin.include_role:
+        name: certbot
+      vars:
+        certbot_certificates: "{{ last_site_certificates }}"

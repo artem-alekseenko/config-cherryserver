@@ -1,0 +1,13 @@
+---
+- name: Lewo site | Select lewo.app and test.lewo.app certificates
+  ansible.builtin.set_fact:
+    lewo_site_certificates: >-
+      {{ certbot_certificates | default([])
+         | selectattr('cert_name', 'in', ['lewo.app', 'test.lewo.app']) | list }}
+
+- name: Lewo site | Require both existing independent certificate definitions
+  ansible.builtin.assert:
+    that:
+      - lewo_site_certificates | map(attribute='cert_name') | list | sort == ['lewo.app', 'test.lewo.app']
+    fail_msg: Lewo requires the existing lewo.app and test.lewo.app certificate lineages.
+  when: certbot_enabled | default(false) | bool
