@@ -10,6 +10,21 @@
     state: reloaded
   listen: reload nginx
 
+- name: Restart blackbox exporter
+  ansible.builtin.command:
+    argv:
+      - docker
+      - compose
+      - --file
+      - "{{ monitoring_compose_file }}"
+      - --env-file
+      - "{{ monitoring_env_file }}"
+      - restart
+      - "{{ monitoring_blackbox_exporter_container_name }}"
+  changed_when: true
+  when: not ansible_check_mode
+  listen: restart blackbox exporter
+
 - name: Restart prometheus
   ansible.builtin.command:
     argv:

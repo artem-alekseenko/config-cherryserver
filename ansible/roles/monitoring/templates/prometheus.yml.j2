@@ -36,6 +36,10 @@ scrape_configs:
     static_configs:
       - targets:
           - "{{ monitoring_public_home_url }}"
+        # Override only this target's module, keeping job/instance labels stable.
+        labels:
+          __param_module: http_homepage
+      - targets:
           - "{{ monitoring_public_healthcheck_url }}"
     relabel_configs:
       - source_labels: [__address__]

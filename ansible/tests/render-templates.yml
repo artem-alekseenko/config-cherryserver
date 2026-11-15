@@ -148,6 +148,48 @@
              ~ lookup('file', playbook_dir ~ '/../roles/lewo_app/tasks/main.yml') }}
       no_log: true
 
+    - name: Assert homepage routing and strict health and Lewo probes
+      ansible.builtin.assert:
+        that:
+          - blackbox_modules.http_homepage.http.follow_redirects
+          - blackbox_modules.http_homepage.http.valid_status_codes == [200]
+          - not blackbox_modules.http_2xx.http.follow_redirects
+          - blackbox_modules.http_2xx.http.valid_status_codes == [200]
+          - not blackbox_modules.lewo_live.http.follow_redirects
+          - blackbox_modules.lewo_live.http.valid_status_codes == [200]
+          - not blackbox_modules.lewo_ready.http.follow_redirects
+          - blackbox_modules.lewo_ready.http.valid_status_codes == [200]
+          - blackbox_modules.lewo_live.http.fail_if_body_not_matches_regexp | length == 1
+          - blackbox_modules.lewo_ready.http.fail_if_body_not_matches_regexp | length == 1
+          - homepage_job.params.module == ['http_2xx']
+          - homepage_job.static_configs | length == 2
+          - homepage_job.static_configs[0].targets == [monitoring_public_home_url]
+          - homepage_job.static_configs[0].labels.__param_module == 'http_homepage'
+          - homepage_job.static_configs[1].targets == [monitoring_public_healthcheck_url]
+          - "'__param_module' not in (homepage_job.static_configs[1].labels | default({}))"
+          - (probe_jobs | selectattr('job_name', 'equalto', 'lewo_live') | first).params.module == ['lewo_live']
+          - (probe_jobs | selectattr('job_name', 'equalto', 'lewo_ready') | first).params.module == ['lewo_ready']
+      vars:
+        blackbox_modules: "{{ (rendered_blackbox | from_yaml).modules }}"
+        probe_jobs: "{{ (rendered_prometheus | from_yaml).scrape_configs }}"
+        homepage_job: "{{ probe_jobs | selectattr('job_name', 'equalto', 'blackbox_http_2xx') | first }}"
+
+    - name: Assert blackbox config changes restart the exporter outside check mode
+      ansible.builtin.assert:
+        that:
+          - blackbox_render_task.notify == 'restart blackbox exporter'
+          - blackbox_handler.listen == blackbox_render_task.notify
+          - blackbox_handler.when == 'not ansible_check_mode'
+          - "blackbox_handler['ansible.builtin.command'].argv[-2] == 'restart'"
+          - "blackbox_handler['ansible.builtin.command'].argv[-1] == monitoring_blackbox_exporter_container_name"
+      vars:
+        blackbox_render_task: >-
+          {{ lookup('file', playbook_dir ~ '/../roles/monitoring/tasks/prometheus.yml')
+             | from_yaml | selectattr('name', 'equalto', 'Monitoring | Render blackbox probe configuration') | first }}
+        blackbox_handler: >-
+          {{ lookup('template', playbook_dir ~ '/../roles/monitoring/handlers/main.yml')
+             | from_yaml | selectattr('name', 'equalto', 'Restart blackbox exporter') | first }}
+
     - name: Assert preserved sites and isolated Lewo production contract
       ansible.builtin.assert:
         that:

@@ -165,6 +165,15 @@ platform-prepare → last vhost → все сертификаты → прило
 Настройки Grafana, Prometheus, экспортёров, алертов и сетей не изменены.
 Роль мониторинга по-прежнему управляет своим Grafana vhost и stub_status Nginx.
 
+Главная страница проверяется модулем `http_homepage`: он следует редиректам
+(например, `/` → `/login`) и требует конечный ответ `200`. `/healthz` использует
+строгий `http_2xx` без редиректов. Проверки Lewo `/live` и `/ready` также
+остаются строгими и проверяют тело ответа. Для совместимости с панелями и
+алертами главная и healthcheck сохраняют `job="blackbox_http_2xx"` и прежние
+`instance`; модуль главной переопределяется внутренней меткой `__param_module`.
+При изменении `blackbox.yml` перезапускается blackbox exporter, при изменении
+scrape-конфигурации — Prometheus. В check mode эти перезапуски пропускаются.
+
 Для мониторинга уже должны быть готовы Docker, Nginx и общий сертификат
 last.international с SAN `grafana.last.international`, выдаваемый существующим
 bootstrap/site/last-путём. Сам `monitoring.yml` сертификаты не выпускает.
