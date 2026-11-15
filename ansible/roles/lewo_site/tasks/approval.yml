@@ -1,0 +1,10 @@
+---
+- name: Lewo site | Require approval before configuration changes
+  ansible.builtin.assert:
+    that:
+      - lewo_release_approved | bool
+    fail_msg: >-
+      Enabled Lewo release requires separate approval before infrastructure
+      or certificate changes. Keep lewo_deployment_enabled=false for
+      certificate-only configuration.
+  when: lewo_deployment_enabled | bool
