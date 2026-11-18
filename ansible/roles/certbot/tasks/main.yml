@@ -106,3 +106,7 @@
         (lewo_deployment_enabled | default(false) | bool)
         and certbot_certificate.cert_name == (lewo_certificate_name | default('lewo.app'))
       )
+    - not (
+        (lewo_isolated_site_managed | default(false) | bool)
+        and certbot_certificate.cert_name == 'test.lewo.app'
+      )
