@@ -18,10 +18,23 @@ storage:
       access_key: ${S3_ACCESS_KEY}
       secret_key: ${S3_SECRET_KEY}
       insecure: false
+    # B2 caps Class B (download) transactions at 2,500/day and listings
+    # (Class C) likewise; every flushed block is re-downloaded by compaction,
+    # so blocks are cut rarely and the blocklist is polled sparingly.
+    blocklist_poll: 10m
+# Search must not leave a gap between the live store and the backend:
+# max_block_duration + blocklist_poll < query_backend_after <= complete_block_timeout.
 live_store:
+  max_block_duration: 15m
+  complete_block_timeout: 1h
   wal:
     path: /tmp/tempo/live-store
   shutdown_marker_dir: /tmp/tempo/shutdown-marker
+query_frontend:
+  search:
+    query_backend_after: 35m
+  metrics:
+    query_backend_after: 35m
 backend_scheduler:
   local_work_path: /tmp/tempo/backend-scheduler
 backend_worker:
