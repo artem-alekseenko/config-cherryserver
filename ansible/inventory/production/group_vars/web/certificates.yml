@@ -19,8 +19,9 @@ certbot_staging: false
 
 # Certificate issuance and application TLS publication are separate steps.
 # last.international, lewo.app, and test.lewo.app are independent lineages.
-# The Lewo names are presented by standalone nginx sites. lewo_tls_enabled
-# stays false until an approved application release replaces the lewo.app site.
+# test.lewo.app is presented by a standalone nginx site. While
+# lewo_deployment_enabled is true, certbot skips the standalone lewo.app site:
+# the application TLS site owns it and serves the ACME challenge path.
 certbot_certificates:
   - cert_name: last.international
     domains:

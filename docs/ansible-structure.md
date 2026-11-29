@@ -41,8 +41,9 @@ site_manage_monitoring: true
 
 Все значения по умолчанию — `true`, что сохраняет прежний состав настройки.
 `site_manage_lewo: true` выбирает компонент Lewo с его сертификатами и
-проверками, но не включает приложение: `lewo_deployment_enabled: false` и
-`lewo_release_approved: false` в `lewo.yml` inventory сохранены.
+проверками, но не выпускает приложение: в `lewo.yml` inventory
+`lewo_deployment_enabled: true` и `lewo_release_approved: false`, поэтому
+работающий релиз остаётся без изменений.
 
 | Переключатель | Что настраивает через `site.yml` |
 | --- | --- |
@@ -236,14 +237,14 @@ uv run --locked ansible-playbook ansible/playbooks/lewo.yml
 ```
 
 Он использует группу `web` и роль `lewo_site`. При committed-настройках
-`lewo_deployment_enabled: false` и `lewo_release_approved: false` он обслуживает
-только два certificate lineages Lewo и их standalone Nginx-сайты. Приложение,
-его каталоги, секреты, контейнеры, backups и мониторинг не развёртываются.
-Для `lewo.app` сохраняется ответ `503`, для `www.lewo.app` — редирект на apex,
-для `test.lewo.app` — отдельный сертификат и standalone-сайт.
+`lewo_deployment_enabled: true` и `lewo_release_approved: false` он обслуживает
+два certificate lineages Lewo и мониторинг, а работающее приложение, его
+каталоги, секреты, контейнеры и proxy-конфиг `lewo.app` не меняет.
+Для `test.lewo.app` остаются отдельный сертификат и standalone-сайт.
 
-Если deployment включён, роль `lewo_app` требует прежнее release approval,
-неизменяемые образы, проверенные метрики, секреты и остальные release inputs.
+С `-e lewo_release_approved=true` роль `lewo_app` выпускает закреплённый релиз
+и требует неизменяемые образы, проверенные метрики, секреты и остальные
+release inputs.
 После приложения плейбук применяет общий список задач мониторинга для подключения Lewo. Для этого
 режима уже должны существовать Docker, Nginx и внешняя сеть мониторинга;
 плейбук не устанавливает общую инфраструктуру с нуля. Предпочтительной точкой

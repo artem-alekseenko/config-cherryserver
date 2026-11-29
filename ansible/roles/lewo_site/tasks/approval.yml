@@ -1,10 +1,14 @@
 ---
-- name: Lewo site | Require approval before configuration changes
-  ansible.builtin.assert:
-    that:
-      - lewo_release_approved | bool
-    fail_msg: >-
-      Enabled Lewo release requires separate approval before infrastructure
-      or certificate changes. Keep lewo_deployment_enabled=false for
-      certificate-only configuration.
-  when: lewo_deployment_enabled | bool
+# An enabled deployment without release approval is the steady state after the
+# first release: site.yml keeps certificates and monitoring for the running
+# release and leaves the application untouched. A new release still requires
+# lewo-release.yml with -e lewo_release_approved=true.
+- name: Lewo site | Keep the running release without approval
+  ansible.builtin.debug:
+    msg: >-
+      Lewo is deployed and this run is not release-approved. Certificates and
+      monitoring are managed; application files, containers, and the
+      application proxy stay unchanged.
+  when:
+    - lewo_deployment_enabled | bool
+    - not lewo_release_approved | bool

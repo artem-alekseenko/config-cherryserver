@@ -1,9 +1,11 @@
 # Lewo production runbook
 
-Status: application release is closed. `lewo_deployment_enabled: false` keeps
-the Lewo role from publishing the application. Certificate presentation for
-`lewo.app`, `www.lewo.app`, and `test.lewo.app` is already active through
-certbot and is not an application release.
+Status: deployed since 2026-11-29. Committed inventory keeps
+`lewo_deployment_enabled: true` and `lewo_release_approved: false`. With these
+values `site.yml` and `lewo.yml` manage the Lewo certificates and monitoring,
+do not publish the certbot standalone `lewo.app` site, and leave the running
+application untouched. A new release or rollback still needs the explicit
+approval flags below.
 
 ## Safety sequence
 

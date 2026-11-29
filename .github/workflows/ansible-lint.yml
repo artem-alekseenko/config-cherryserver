@@ -118,8 +118,8 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          grep -Eq 'lewo_deployment_enabled:[[:space:]]+false' ansible/inventory/production/group_vars/web/lewo.yml
-          grep -Eq 'lewo_app_image:.*@sha256:' ansible/inventory/production/group_vars/web/lewo.yml
+          grep -Eq '^lewo_release_approved:[[:space:]]+false' ansible/inventory/production/group_vars/web/lewo.yml
+          grep -Eq '^lewo_app_image:[[:space:]]+[a-z0-9][a-z0-9._/-]+@sha256:[0-9a-f]{64}$' ansible/inventory/production/group_vars/web/lewo.yml
           if git grep -En '(BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY|AIza[0-9A-Za-z_-]{30,}|aws_secret_access_key[[:space:]]*=)' -- ':!ansible/inventory/production/host_vars/*/vault.yml'; then
             echo 'Potential committed secret detected.' >&2
             exit 1

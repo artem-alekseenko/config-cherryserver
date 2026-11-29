@@ -13,3 +13,5 @@
     - ../inventory/production/group_vars/web/platform.yml
   roles:
     - role: lewo_app
+      vars:
+        lewo_deployment_enabled: false

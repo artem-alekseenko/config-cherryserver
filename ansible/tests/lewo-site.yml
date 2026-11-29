@@ -26,7 +26,7 @@
           - lewo_site_certificates[1].publish_standalone_tls
           - lewo_site_certificates[1].canonical_domain is not defined
           - certbot_certificates | map(attribute='cert_name') | list == ['last.international', 'lewo.app', 'test.lewo.app']
-          - not lewo_deployment_enabled
+          - lewo_deployment_enabled
           - not lewo_release_approved
 
     - name: Verify certificate scope reaches Certbot without issuing certificates
@@ -73,25 +73,15 @@
             that:
               - ansible_failed_task.name == 'Lewo site | Require both existing independent certificate definitions'
 
-    - name: Verify an enabled deployment without release approval is rejected
-      block:
-        - name: Attempt an unapproved application release through the site role
-          ansible.builtin.include_role:
-            name: lewo_site
-          vars:
-            certbot_enabled: false
-            lewo_deployment_enabled: true
-            lewo_release_approved: false
-
-        - name: Reject unexpected acceptance of an unapproved release
-          ansible.builtin.fail:
-            msg: The site accepted an unapproved application release.
-      rescue:
-        - name: Assert failure came from the existing approval gate
-          ansible.builtin.assert:
-            that:
-              - ansible_failed_task.name == 'Lewo site | Require approval before configuration changes'
-              - ansible_failed_result.assertion == 'lewo_release_approved | bool'
+    # lewo_app refuses an enabled, unapproved release at its first gate, so a
+    # successful include proves the site role skipped the application.
+    - name: Run the site role for a deployed release without approval
+      ansible.builtin.include_role:
+        name: lewo_site
+      vars:
+        certbot_enabled: false
+        lewo_deployment_enabled: true
+        lewo_release_approved: false
 
     - name: Verify approval alone cannot release placeholder images
       block:

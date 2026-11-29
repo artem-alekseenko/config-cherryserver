@@ -110,7 +110,7 @@ class SiteComponentTests(composition.AnsiblePlaybookTests):
             evidence["selected"],
             [x for x in evidence["registry"] if x["cert_name"] in expected_certificates],
         )
-        self.assertFalse(evidence["deployment"])
+        self.assertTrue(evidence["deployment"])
         self.assertFalse(evidence["approval"])
         expected_seen = expected_certificates if "certbot" in expected_roles else []
         self.assertEqual([x["cert_name"] for x in evidence["certbot_seen"]], expected_seen)
@@ -190,14 +190,13 @@ class SiteComponentTests(composition.AnsiblePlaybookTests):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("changed=0", result.stdout)
 
-    def test_unapproved_release_fails_before_platform_or_certificates(self):
+    def test_deployed_lewo_without_approval_keeps_the_site_run_going(self):
         result, report = self.invoke({
             "lewo_deployment_enabled": True, "lewo_release_approved": False,
         })
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("before infrastructure", result.stdout)
-        self.assertNotIn("Record users without system changes", result.stdout)
-        self.assertFalse(report.exists())
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("Keep the running release without approval", result.stdout)
+        self.assertIn("lewo_site", json.loads(report.read_text())["executed"])
 
     def test_all_switch_combinations(self):
         for values in product((False, True), repeat=len(SWITCHES)):
@@ -225,13 +224,13 @@ class SiteComponentTests(composition.AnsiblePlaybookTests):
                     expected.append("unattended_upgrades")
                 self.run_selection(dict(zip(SWITCHES, values)), expected, selected)
 
-    def test_real_site_still_rejects_an_unapproved_lewo_release(self):
+    def test_real_site_leaves_a_deployed_lewo_untouched_without_approval(self):
         overrides = self.only("site_manage_lewo") | {
             "lewo_deployment_enabled": True, "lewo_release_approved": False,
         }
         result, _ = self.invoke(overrides, real=True)
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("Enabled Lewo release requires separate approval", result.stdout)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("Keep the running release without approval", result.stdout)
         self.assertIn("changed=0", result.stdout)
 
 

@@ -5,3 +5,4 @@
   ansible.builtin.import_role:
     name: lewo_app
     public: true
+  when: not lewo_deployment_enabled | bool or lewo_release_approved | bool

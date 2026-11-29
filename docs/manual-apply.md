@@ -86,9 +86,11 @@ uv run ansible-playbook ansible/playbooks/monitoring.yml --limit cherryserver_01
 
 ## Lewo и первоначальная установка
 
-Для обычного обновления конфигурации сохраняйте
-`lewo_deployment_enabled: false` и `lewo_release_approved: false`.
-Не добавляйте approval-флаги к обычной команде apply, чтобы обойти ошибку.
+Lewo развёрнут. Для обычного обновления конфигурации сохраняйте
+`lewo_deployment_enabled: true` и `lewo_release_approved: false`: `site.yml`
+обслуживает сертификаты и мониторинг Lewo, не публикует standalone-сайт
+`lewo.app` и не трогает работающий релиз. Не добавляйте approval-флаги к
+обычной команде apply.
 При включении deployment дополнительно проверяются digest всех образов,
 включая клиент backup, scan/SBOM, метрики, секреты и зависимости.
 Внешняя Docker-сеть мониторинга должна существовать до подготовки приложения.

@@ -1,11 +1,10 @@
 ---
-# Lewo application release stays closed in committed inventory (CI asserts it).
-# Lewo is live since 2026-11-29, so a plain site.yml run with these values
-# republishes the certbot standalone lewo.app site over the application proxy
-# and drops Lewo monitoring. Run site.yml either with
-# -e lewo_deployment_enabled=true -e lewo_release_approved=true (re-applies the
-# pinned release) or with -e site_manage_lewo=false.
-lewo_deployment_enabled: false
+# Lewo is deployed (first production release 2026-11-29). With deployment
+# enabled, certbot no longer publishes the standalone lewo.app site and
+# site.yml keeps Lewo monitoring while leaving the running release untouched.
+# Release approval stays false in committed inventory (CI asserts it); a new
+# release runs lewo-release.yml with -e lewo_release_approved=true.
+lewo_deployment_enabled: true
 lewo_release_approved: false
 lewo_rollback_approved: false
 lewo_migrations_backward_compatible: false
