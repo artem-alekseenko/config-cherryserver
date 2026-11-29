@@ -1,0 +1,20 @@
+# MinIO Client for ansible/roles/lewo_app/files/backup.sh and restore-drill.sh.
+# Those scripts pass `sh -eu -c '<mc and jq commands>'` as the container
+# command, so this image keeps the default shell entrypoint and ships jq.
+# Upstream no longer serves pullable minio/mc images; build from the release tag.
+
+ARG GO_IMAGE=golang:1.25-alpine@sha256:1ae0735f00daffa3aaf1363a5184c0d2dc55c78e3db4ec70241cdac97bf84b59
+ARG RUNTIME_IMAGE=alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
+
+FROM ${GO_IMAGE} AS build
+ARG MC_RELEASE=RELEASE.2025-08-13T08-35-41Z
+RUN apk add --no-cache git
+RUN git clone --depth 1 --branch "${MC_RELEASE}" https://github.com/minio/mc.git /src
+WORKDIR /src
+ENV CGO_ENABLED=0 GOTOOLCHAIN=local
+RUN go build -trimpath -ldflags "-s -w -X github.com/minio/mc/cmd.ReleaseTag=${MC_RELEASE}" -o /out/mc . \
+    && /out/mc --version
+
+FROM ${RUNTIME_IMAGE}
+RUN apk add --no-cache ca-certificates jq
+COPY --from=build /out/mc /usr/local/bin/mc
