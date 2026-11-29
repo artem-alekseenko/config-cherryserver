@@ -16,6 +16,8 @@ uv run ansible-playbook ansible/playbooks/site.yml --limit cherryserver_01 --dif
 - [Подготовка, проверка и ручное применение конфигурации](docs/manual-apply.md)
 - [Структура, переключатели компонентов и зависимости](docs/ansible-structure.md)
 - [Отдельный релиз и rollback Lewo](docs/lewo-production-runbook.md)
+- [План Git Sync для панелей Grafana](docs/grafana-git-sync.md)
+- [Прежний план выкладки панелей через Ansible](docs/grafana-content.md)
 
 Выбор компонентов для `site.yml` находится в
 `ansible/inventory/production/group_vars/web/components.yml`.
