@@ -70,3 +70,8 @@ ansible-playbook ansible/playbooks/lewo-release.yml \
 After apply, collect the acceptance evidence listed in the handoff; do not mark
 DNS, TLS, firewall, header-size, forwarding, health, retention, alert, backup,
 restore, or cost gates passed before that evidence exists.
+
+## Restore from backup
+
+Restoring the production database from an encrypted backup is a separate owner
+decision. Follow [lewo-production-restore.md](lewo-production-restore.md).

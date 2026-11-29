@@ -1,7 +1,8 @@
 # Lewo backup and restore
 
 The daily systemd timer runs PostgreSQL 19.0 `pg_dump` from the pinned database
-container, encrypts with independent AES-256 key material, creates an independent
+container, keeping object owners and privileges of the `lewo` database (roles
+themselves are recreated from Vault), encrypts with independent AES-256 key material, creates an independent
 SHA-256 sidecar, uploads both off-host, and configures server-side expiry no later
 than the central 90-day policy. Node Exporter textfile metrics report success,
 failure, and missed (>25h) execution. Target RPO is 24 hours.
@@ -18,3 +19,6 @@ Before approval, test the scripts against the selected object store and verify
 bucket lifecycle, object lock/versioning, key recovery, quarterly schedule, alert
 delivery, and the exact table/role checks against the released migration ledger.
 No restore drill is a production restore authorization.
+
+To restore production from a backup after an owner decision, follow
+[lewo-production-restore.md](lewo-production-restore.md).
