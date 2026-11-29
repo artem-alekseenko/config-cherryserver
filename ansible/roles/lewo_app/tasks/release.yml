@@ -29,15 +29,16 @@
   ansible.builtin.copy:
     content: "{{ lookup('vars', item.variable) }}"
     dest: "{{ lewo_app_root }}/secrets/{{ item.file }}"
-    owner: root
-    group: root
+    owner: "{{ item.owner }}"
+    group: "{{ item.owner }}"
     mode: "0600"
+  # HMAC files are bind-mounted read-only into the app, which runs as 65532.
   loop:
-    - {variable: vault_lewo_hmac_deleted_identity, file: deleted-identity.hmac}
-    - {variable: vault_lewo_hmac_operation_digest, file: operation-digest.hmac}
-    - {variable: vault_lewo_hmac_event_digest, file: event-digest.hmac}
-    - {variable: vault_lewo_hmac_timing_anchor, file: timing-anchor.hmac}
-    - {variable: vault_lewo_backup_encryption_key, file: backup-encryption.key}
+    - {variable: vault_lewo_hmac_deleted_identity, file: deleted-identity.hmac, owner: "65532"}
+    - {variable: vault_lewo_hmac_operation_digest, file: operation-digest.hmac, owner: "65532"}
+    - {variable: vault_lewo_hmac_event_digest, file: event-digest.hmac, owner: "65532"}
+    - {variable: vault_lewo_hmac_timing_anchor, file: timing-anchor.hmac, owner: "65532"}
+    - {variable: vault_lewo_backup_encryption_key, file: backup-encryption.key, owner: root}
   no_log: true
 
 - name: Lewo | Render secret runtime environment
@@ -188,6 +189,7 @@
     that:
       - lewo_image_user.stdout | trim in ['65532', '65532:65532']
     fail_msg: The reviewed Lewo image must declare runtime user 65532:65532.
+  when: not ansible_check_mode
 
 - name: Lewo | List existing Docker networks for subnet collision check
   ansible.builtin.command:
@@ -237,7 +239,7 @@
 - name: Lewo | Assert minimum host capacity before release
   ansible.builtin.assert:
     that:
-      - ansible_memfree_mb | int >= lewo_min_available_memory_mb | int
+      - ansible_memory_mb.nocache.free | int >= lewo_min_available_memory_mb | int
       - >-
         ansible_mounts
         | selectattr('mount', 'equalto', '/')
