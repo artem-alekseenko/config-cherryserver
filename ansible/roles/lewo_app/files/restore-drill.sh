@@ -32,7 +32,8 @@ docker run --rm --network host -v "${work}:/restore" "${LEWO_MINIO_CLIENT_IMAGE}
   sh -eu -c 'case "$1" in http://*|https://*) url="$1" ;; *) url="https://$1" ;; esac; mc alias set lewo "$url" "$2" "$3" >/dev/null; latest="$(mc find "lewo/$4" --name "*.dump.gpg" --json | jq -r .key | sed "s|^lewo/$4/||" | sort | tail -1)"; test -n "$latest"; mc stat --no-list --json "lewo/$4/$latest" > /restore/object.json; mc cp "lewo/$4/$latest" /restore/backup.gpg >/dev/null; mc cp "lewo/$4/${latest}.sha256" /restore/backup.gpg.sha256 >/dev/null' \
   sh "${LEWO_S3_ENDPOINT}" "${LEWO_BACKUP_S3_ACCESS_KEY}" "${LEWO_BACKUP_S3_SECRET_KEY}" "${LEWO_S3_BACKUP_BUCKET}"
 
-backup_taken_at="$(jq -r '.lastModified // .lastModifiedTime // empty' "${work}/object.json")"
+# mc stat may also emit the sibling .sha256 object; the oldest record is the dump.
+backup_taken_at="$(jq -rs '[.[] | .lastModified // .lastModifiedTime // empty] | min // empty' "${work}/object.json")"
 test -n "${backup_taken_at}"
 backup_epoch="$(date -u -d "${backup_taken_at}" +%s)"
 backup_age_seconds="$(( $(date +%s) - backup_epoch ))"
