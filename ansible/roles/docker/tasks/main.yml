@@ -36,10 +36,12 @@
     - docker_repo_enabled | bool
     - docker_repo_definition is changed or docker_legacy_sources_removed is changed
 
-- name: Install Docker packages
+# Upgrade to the current Docker Engine, CLI, containerd, Buildx and Compose
+# packages. The version is not pinned because it follows the Docker apt repository.
+- name: Install Docker packages  # noqa: package-latest
   ansible.builtin.apt:
     name: "{{ docker_packages }}"
-    state: present
+    state: latest
     update_cache: true
     cache_valid_time: 3600
 

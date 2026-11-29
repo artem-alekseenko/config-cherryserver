@@ -12,7 +12,7 @@ certificate sites.
 | certificates | `last.international` also covers `www` and Grafana; `lewo.app` covers `lewo.app` and `www.lewo.app`; `test.lewo.app` is a separate lineage. Standalone nginx presents the Lewo certificates: apex and `test.lewo.app` answer `503`, `www.lewo.app` redirects to `https://lewo.app` |
 | release | one replica; immutable app image; guided-only; experiment `draft` |
 | catalogue | version `1`, digest `600bd8935c75057b72be7cc41d62a959018cf3a2a1f9d0f42e0d350cc7fc9d08`, exactly 14 variants including `fr` and `it` |
-| database | PostgreSQL 18.4, separate least-privilege `account_policy`, identity, profile and onboarding runtime URLs, publisher and migration credentials, max pool 25 |
+| database | PostgreSQL 18.7, separate least-privilege `account_policy`, identity, profile and onboarding runtime URLs, publisher and migration credentials, max pool 25 |
 | topology | `/srv/apps/lewo`, loopback `18080`, network `172.20.0.0/24`, gateway/trusted peer `172.20.0.1` |
 | lifecycle | logs 60d, traces 14d, analytics 90d, audit 365d, active deletion 30d, backups ≤90d, non-rebinding 180d, prior contract 180d, ScreenDocument cache 24h, operation 7d |
 | recovery | daily backup, RPO ≤24h, quarterly isolated drill, RTO ≤4h |

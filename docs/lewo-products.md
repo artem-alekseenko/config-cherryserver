@@ -3,11 +3,11 @@
 | Concern | Product | Version/pin state |
 |---|---|---|
 | TLS proxy | host nginx | existing nginx.org mainline policy; exact installed package recorded by Ansible |
-| database/client | PostgreSQL | `18.4` at the reviewed immutable digest |
-| OTLP | OpenTelemetry Collector Contrib | `0.158.0`; immutable digest remains an owner input; production config contains no debug exporter |
-| JSON logs | Grafana Alloy | `1.11.3`; immutable digest remains an owner input |
-| log store | Grafana Loki | `3.5.7`; S3-compatible storage; immutable digest remains an owner input |
-| trace store | Grafana Tempo | `2.9.0`; S3-compatible storage; immutable digest remains an owner input |
+| database/client | PostgreSQL | `18.7` at the reviewed immutable digest |
+| OTLP | OpenTelemetry Collector Contrib | `0.166.0`; immutable digest remains an owner input; production config contains no debug exporter |
+| JSON logs | Grafana Alloy | `1.22.0`; immutable digest remains an owner input |
+| log store | Grafana Loki | `3.7.11`; S3-compatible storage; immutable digest remains an owner input |
+| trace store | Grafana Tempo | `3.1.1`; S3-compatible storage; immutable digest remains an owner input |
 | metrics/UI | existing Prometheus/Grafana | preserved in the monitoring role |
 | object transfer | MinIO Client | dated release; immutable digest remains an owner input |
 

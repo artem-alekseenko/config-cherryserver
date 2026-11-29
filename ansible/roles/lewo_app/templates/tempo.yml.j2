@@ -18,7 +18,13 @@ storage:
       access_key: ${S3_ACCESS_KEY}
       secret_key: ${S3_SECRET_KEY}
       insecure: false
-compactor:
+live_store:
+  wal:
+    path: /tmp/tempo/live-store
+  shutdown_marker_dir: /tmp/tempo/shutdown-marker
+backend_scheduler:
+  local_work_path: /tmp/tempo/backend-scheduler
+backend_worker:
   compaction:
     block_retention: {{ lewo_retention.traces_days * 24 }}h
 usage_report:

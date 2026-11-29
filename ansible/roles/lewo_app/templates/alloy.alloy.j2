@@ -26,8 +26,8 @@ loki.process "lewo" {
       message = "message",
     }
   }
-  # Fail closed: discard any line containing prohibited credential, identity,
-  # language-selection, trust-material, or raw network fields/values.
+  // Fail closed: discard any line containing prohibited credential, identity,
+  // language-selection, trust-material, or raw network fields/values.
   stage.drop {
     expression = "(?i)(authorization|bearer[[:space:]]|external_subject|selected_language|key_material|trust_material|client_ip|remote_addr|network_address)"
     drop_counter_reason = "sensitive_field"
