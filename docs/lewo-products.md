@@ -3,7 +3,7 @@
 | Concern | Product | Version/pin state |
 |---|---|---|
 | TLS proxy | host nginx | existing nginx.org mainline policy; exact installed package recorded by Ansible |
-| database/client | PostgreSQL | `18.7` at the reviewed immutable digest |
+| database/client | PostgreSQL | `19.0` at the reviewed immutable digest |
 | OTLP | OpenTelemetry Collector Contrib | `0.166.0`; immutable digest remains an owner input; production config contains no debug exporter |
 | JSON logs | Grafana Alloy | `1.22.0`; immutable digest remains an owner input |
 | log store | Grafana Loki | `3.7.11`; S3-compatible storage; immutable digest remains an owner input |

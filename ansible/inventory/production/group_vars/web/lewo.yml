@@ -84,7 +84,7 @@ lewo_csp_frame_sources:
 # Lewo production topology. Known pins come from the reviewed Lewo release
 # topology. The remaining sink digests and the application digest are explicit
 # owner inputs and are rejected when deployment is enabled.
-lewo_postgres_image: postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+lewo_postgres_image: postgres:19.0@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
 lewo_otel_collector_image: "otel/opentelemetry-collector-contrib:0.166.0@sha256:<owner-supplied>"
 lewo_alloy_image: "grafana/alloy:v1.22.0@sha256:<owner-supplied>"
 lewo_loki_image: "grafana/loki:3.7.11@sha256:<owner-supplied>"
