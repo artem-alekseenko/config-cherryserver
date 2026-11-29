@@ -18,11 +18,30 @@ monitoring_alerting_rule_group_name: cherryserver-production
 
 # Fill only from observed production-candidate Collector output. Empty values
 # intentionally close release rather than guessing application metric names.
+# Names were observed on otel-collector-contrib 0.166.0 with the production
+# Prometheus exporter. Rules use noDataState Alerting, so every expression
+# returns 0 when idle; the `unless ... offset` term catches a counter series
+# that first appears already at 1, which increase() alone does not see.
 monitoring_lewo_verified_expressions:
-  identity_mapping_conflict: ""
-  synchronization_failures: ""
-  fallback_error_ratio: ""
-  object_store_errors: ""
+  identity_mapping_conflict: >-
+    (sum(increase(lewo_product_outcomes_total{operation_class="identity_resolution",result_code="mapping_conflict"}[10m])) or vector(0))
+    + (count(lewo_product_outcomes_total{operation_class="identity_resolution",result_code="mapping_conflict"}
+    unless lewo_product_outcomes_total{operation_class="identity_resolution",result_code="mapping_conflict"} offset 10m) or vector(0))
+  synchronization_failures: >-
+    (sum(increase(lewo_product_outcomes_total{result_code="consecutive_sync_failures"}[10m])) or vector(0))
+    + (count(lewo_product_outcomes_total{result_code="consecutive_sync_failures"}
+    unless lewo_product_outcomes_total{result_code="consecutive_sync_failures"} offset 10m) or vector(0))
+  fallback_error_ratio: >-
+    (sum(increase(lewo_product_outcomes_total{result_code="fallback_or_error_rate"}[10m])) or vector(0))
+    + (count(lewo_product_outcomes_total{result_code="fallback_or_error_rate"}
+    unless lewo_product_outcomes_total{result_code="fallback_or_error_rate"} offset 10m) or vector(0))
+  # Observed on Loki 3.7.11 and Tempo 3.1.1 against the production B2 buckets.
+  # Loki reports a missing-object GetObject as status 500 at startup, so reads
+  # page only past 10 failures in 15m; 404 is a normal missing-object answer.
+  object_store_errors: >-
+    (sum(increase(loki_s3_request_duration_seconds_count{operation!="S3.GetObject",status_code!~"2..|404"}[15m])) or vector(0))
+    + (sum(increase(tempodb_backend_request_duration_seconds_count{status_code!~"2..|404"}[15m])) or vector(0))
+    + ((sum(increase(loki_s3_request_duration_seconds_count{operation="S3.GetObject",status_code!~"2..|404"}[15m])) > 10) or vector(0))
 
 # Monitoring Docker images.
 monitoring_prometheus_image: prom/prometheus:v3.16.0

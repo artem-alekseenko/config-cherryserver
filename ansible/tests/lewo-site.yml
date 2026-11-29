@@ -95,13 +95,14 @@
 
     - name: Verify approval alone cannot release placeholder images
       block:
-        - name: Attempt an approved release with committed placeholder images
+        - name: Attempt an approved release with placeholder images
           ansible.builtin.include_role:
             name: lewo_site
           vars:
             certbot_enabled: false
             lewo_deployment_enabled: true
             lewo_release_approved: true
+            lewo_app_image: "registry/name@sha256:<64-lowercase-hex>"
 
         - name: Reject unexpected acceptance of placeholder images
           ansible.builtin.fail:

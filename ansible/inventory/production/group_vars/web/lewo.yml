@@ -1,8 +1,10 @@
 ---
-# Lewo application release stays closed in committed inventory. While this is
-# false the Lewo role does not create app directories, containers, secrets, or
-# the application proxy. Certificate presentation for lewo.app and
-# test.lewo.app is separate and remains active through the certbot role.
+# Lewo application release stays closed in committed inventory (CI asserts it).
+# Lewo is live since 2026-11-29, so a plain site.yml run with these values
+# republishes the certbot standalone lewo.app site over the application proxy
+# and drops Lewo monitoring. Run site.yml either with
+# -e lewo_deployment_enabled=true -e lewo_release_approved=true (re-applies the
+# pinned release) or with -e site_manage_lewo=false.
 lewo_deployment_enabled: false
 lewo_release_approved: false
 lewo_rollback_approved: false
@@ -13,7 +15,8 @@ lewo_canonical_origin: https://lewo.app
 lewo_firebase_project_id: lewo-prod
 lewo_app_root: /srv/apps/lewo
 lewo_app_bind_host: 127.0.0.1
-lewo_app_bind_port: 18080
+# 18080 belongs to the isolated test.lewo.app stand on the same host.
+lewo_app_bind_port: 18081
 lewo_docker_network_name: lewo-production
 lewo_docker_network_subnet: 172.20.0.0/24
 lewo_docker_network_gateway: 172.20.0.1
@@ -23,9 +26,11 @@ lewo_trusted_proxy_peer: 172.20.0.1
 lewo_replica_count: 1
 lewo_database_max_connections: 25
 
-# Pullable application digest is an owner prerequisite. The placeholder is
-# safe to render while disabled and is rejected before any enabled release.
-lewo_app_image: "registry/name@sha256:<64-lowercase-hex>"
+# Scanned lewo-prod build of Lewo commit 16973549b360bce5b0b3a5932613ae1b85212ac5.
+lewo_app_image: ghcr.io/artem-alekseenko/lewo@sha256:3cdcfdec7d82ff791a49d9699c9b9077328367bb38b49793e4dbd02932477fc4
+lewo_image_scan_status: passed
+lewo_sbom_sha256: 074933fd7e6e042b1af08add8b9ebba0aa84ff5d2621394b502b180efcc3cf8a
+lewo_registry_server: ghcr.io
 lewo_catalogue_version: 1
 lewo_catalogue_digest: 600bd8935c75057b72be7cc41d62a959018cf3a2a1f9d0f42e0d350cc7fc9d08
 lewo_catalogue_variant_count: 14
@@ -62,7 +67,16 @@ lewo_proxy_limits:
   proxy_read_timeout_seconds: 15
   proxy_send_timeout_seconds: 15
 
-lewo_tls_enabled: false
+lewo_tls_enabled: true
+
+# Backblaze B2 S3 API. The endpoint has no scheme: Tempo and Loki expect a
+# host, and backup.sh / restore-drill.sh add https:// for mc. B2 accepts the
+# backup lifecycle only as one import with an ExpiredObjectDeleteMarker rule.
+lewo_s3_endpoint: s3.eu-central-003.backblazeb2.com
+lewo_s3_region: eu-central-003
+lewo_s3_backup_bucket: lewo-prod-backups
+lewo_s3_loki_bucket: lewo-prod-logs
+lewo_s3_tempo_bucket: lewo-prod-traces
 lewo_certificate_name: lewo.app
 lewo_backup_schedule: "*-*-* 02:17:00 UTC"
 lewo_restore_drill_schedule: "*-01,04,07,10-15 04:17:00 UTC"
@@ -81,12 +95,12 @@ lewo_csp_frame_sources:
   - https://lewo-prod.firebaseapp.com
   - https://accounts.google.com
 
-# Lewo production topology. Known pins come from the reviewed Lewo release
-# topology. The remaining sink digests and the application digest are explicit
-# owner inputs and are rejected when deployment is enabled.
+# Lewo production topology. Public image digests are the registry manifest
+# lists for these tags.
 lewo_postgres_image: postgres:19.0@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
-lewo_otel_collector_image: "otel/opentelemetry-collector-contrib:0.166.0@sha256:<owner-supplied>"
-lewo_alloy_image: "grafana/alloy:v1.22.0@sha256:<owner-supplied>"
-lewo_loki_image: "grafana/loki:3.7.11@sha256:<owner-supplied>"
-lewo_tempo_image: "grafana/tempo:3.1.1@sha256:<owner-supplied>"
-lewo_minio_client_image: "minio/mc:RELEASE.2026-09-26T00-00-00Z@sha256:<owner-supplied>"
+lewo_otel_collector_image: otel/opentelemetry-collector-contrib:0.166.0@sha256:3e18fe04181de50bdd72e23ad4a4d6214b54351e63d496f1c58127cc4541ad7f
+lewo_alloy_image: grafana/alloy:v1.22.0@sha256:9acc2529bc1edb7f5b2bd801dd8334ebc80c158e3a9e5526ecd7c9a273d43189
+lewo_loki_image: grafana/loki:3.7.11@sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e
+lewo_tempo_image: grafana/tempo:3.1.1@sha256:64e2fbd56d9c2b3412a4b430a58ea59e91a670b1e75f920a0c702213ad145044
+# Built from images/lewo-minio-client; upstream minio/mc images are not pullable.
+lewo_minio_client_image: ghcr.io/artem-alekseenko/lewo-minio-client:RELEASE.2025-08-13T08-35-41Z@sha256:649f3828841398caa0ffb7d7e52699d6f723985bc7d70980fb246220995b1b71

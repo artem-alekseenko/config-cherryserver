@@ -27,7 +27,7 @@ The owner must still:
    Do not write the API key into Git, inventory, release metadata, or Ansible
    output. Do not supply `storageBucket`, `messagingSenderId`, or
    `measurementId`; Storage, Messaging, and Analytics are outside v1.
-4. select S3-compatible storage, three buckets/scopes, lifecycle/versioning, and immutable Alloy/Loki/Tempo/MC digests;
+4. select S3-compatible storage, three buckets/scopes, lifecycle/versioning, and an immutable MinIO Client digest;
 5. supply named secrets through Vault/GitHub Environment, never chat;
 6. approve or replace the existing Telegram destination for Lewo alerts;
 7. capture actual post-Collector metric names and fill all verified PromQL expressions;

@@ -204,7 +204,7 @@
           - "'catalogue-import:' in rendered_compose"
           - "'release-state:' in rendered_compose"
           - "'user: \"65532:65532\"' in rendered_compose"
-          - "'127.0.0.1:18080:8080' in rendered_compose"
+          - "'127.0.0.1:18081:8080' in rendered_compose"
           - rendered_compose | regex_findall('(?m)^    ports:$') | length == 1
           - "'--scale app=1' in rendered_lewo_service"
           - "'down -v' not in rendered_lewo_service"
