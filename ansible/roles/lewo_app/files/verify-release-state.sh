@@ -6,14 +6,14 @@ case "${LEWO_EXPECTED_CATALOGUE_VERSION}:${LEWO_EXPECTED_CATALOGUE_VARIANT_COUNT
 esac
 
 account_policy_schema="$(psql -v ON_ERROR_STOP=1 -Atc "SELECT to_regnamespace('account_policy') IS NOT NULL")"
-account_policy_roles="$(psql -v ON_ERROR_STOP=1 -Atc "SELECT count(*) FROM pg_roles WHERE rolname IN ('lewo_account_policy', 'lewo_account_policy_admin')")"
+account_policy_roles="$(psql -v ON_ERROR_STOP=1 -Atc "SELECT count(*) FROM pg_roles WHERE rolname IN ('lewo_account_policy_runtime', 'lewo_account_policy_admin')")"
 if [ "${account_policy_schema}" != "t" ] || [ "${account_policy_roles}" != "2" ]; then
   echo 'release-state: account_policy migrations or separated roles are unavailable' >&2
   exit 1
 fi
 
-account_policy_runtime_role="$(psql -v ON_ERROR_STOP=1 -Atc "SELECT has_schema_privilege('lewo_account_policy', 'account_policy', 'USAGE') AND NOT has_schema_privilege('lewo_account_policy', 'account_policy', 'CREATE') AND NOT pg_has_role('lewo_account_policy', 'lewo_account_policy_admin', 'MEMBER') AND NOT rolsuper AND NOT rolcreaterole AND NOT rolcreatedb AND NOT rolreplication AND NOT rolbypassrls FROM pg_roles WHERE rolname='lewo_account_policy'")"
-account_policy_login="$(psql -v ON_ERROR_STOP=1 -Atc "SELECT pg_has_role('lewo_account_policy_login', 'lewo_account_policy', 'MEMBER') AND NOT pg_has_role('lewo_account_policy_login', 'lewo_account_policy_admin', 'MEMBER')")"
+account_policy_runtime_role="$(psql -v ON_ERROR_STOP=1 -Atc "SELECT has_schema_privilege('lewo_account_policy_runtime', 'account_policy', 'USAGE') AND NOT has_schema_privilege('lewo_account_policy_runtime', 'account_policy', 'CREATE') AND NOT pg_has_role('lewo_account_policy_runtime', 'lewo_account_policy_admin', 'MEMBER') AND NOT rolsuper AND NOT rolcreaterole AND NOT rolcreatedb AND NOT rolreplication AND NOT rolbypassrls FROM pg_roles WHERE rolname='lewo_account_policy_runtime'")"
+account_policy_login="$(psql -v ON_ERROR_STOP=1 -Atc "SELECT pg_has_role('lewo_account_policy_login', 'lewo_account_policy_runtime', 'MEMBER') AND NOT pg_has_role('lewo_account_policy_login', 'lewo_account_policy_admin', 'MEMBER')")"
 if [ "${account_policy_runtime_role}" != "t" ] || [ "${account_policy_login}" != "t" ]; then
   echo 'release-state: account_policy application connection is not least privilege' >&2
   exit 1

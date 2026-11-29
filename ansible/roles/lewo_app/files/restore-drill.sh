@@ -29,7 +29,7 @@ trap cleanup EXIT
 test -r "${LEWO_BACKUP_ENCRYPTION_KEY_FILE:?restore key file is required}"
 cp "${LEWO_BACKUP_ENCRYPTION_KEY_FILE}" "${work}/key"
 docker run --rm --network host -v "${work}:/restore" "${LEWO_MINIO_CLIENT_IMAGE}" \
-  sh -eu -c 'mc alias set lewo "$1" "$2" "$3" >/dev/null; latest="$(mc find "lewo/$4" --name "*.dump.gpg" --json | jq -r .key | sort | tail -1)"; test -n "$latest"; mc stat --json "lewo/$4/$latest" > /restore/object.json; mc cp "lewo/$4/$latest" /restore/backup.gpg >/dev/null; mc cp "lewo/$4/${latest}.sha256" /restore/backup.gpg.sha256 >/dev/null' \
+  sh -eu -c 'case "$1" in http://*|https://*) url="$1" ;; *) url="https://$1" ;; esac; mc alias set lewo "$url" "$2" "$3" >/dev/null; latest="$(mc find "lewo/$4" --name "*.dump.gpg" --json | jq -r .key | sed "s|^lewo/$4/||" | sort | tail -1)"; test -n "$latest"; mc stat --no-list --json "lewo/$4/$latest" > /restore/object.json; mc cp "lewo/$4/$latest" /restore/backup.gpg >/dev/null; mc cp "lewo/$4/${latest}.sha256" /restore/backup.gpg.sha256 >/dev/null' \
   sh "${LEWO_S3_ENDPOINT}" "${LEWO_BACKUP_S3_ACCESS_KEY}" "${LEWO_BACKUP_S3_SECRET_KEY}" "${LEWO_S3_BACKUP_BUCKET}"
 
 backup_taken_at="$(jq -r '.lastModified // .lastModifiedTime // empty' "${work}/object.json")"
@@ -37,7 +37,7 @@ test -n "${backup_taken_at}"
 backup_epoch="$(date -u -d "${backup_taken_at}" +%s)"
 backup_age_seconds="$(( $(date +%s) - backup_epoch ))"
 test "${backup_age_seconds}" -le "$((LEWO_BACKUP_RPO_HOURS * 3600))"
-(cd "${work}" && sha256sum --check backup.gpg.sha256)
+test "$(cut -d' ' -f1 "${work}/backup.gpg.sha256")" = "$(sha256sum "${work}/backup.gpg" | cut -d' ' -f1)"
 gpg --batch --yes --decrypt --passphrase-file "${work}/key" --output "${work}/dump" "${work}/backup.gpg"
 
 docker volume create "${volume}" >/dev/null
@@ -48,10 +48,10 @@ for _ in $(seq 1 60); do
   docker exec "${container}" pg_isready -U lewo_migrate -d lewo >/dev/null 2>&1 && break
   sleep 2
 done
-docker exec -e PGPASSWORD="${LEWO_POSTGRES_PASSWORD}" "${container}" psql -U lewo_migrate -d lewo -v ON_ERROR_STOP=1 -c "CREATE ROLE lewo_account_policy NOLOGIN; CREATE ROLE lewo_account_policy_admin NOLOGIN; CREATE ROLE lewo_identity_access NOLOGIN; CREATE ROLE lewo_language_profile NOLOGIN; CREATE ROLE lewo_onboarding NOLOGIN; CREATE ROLE lewo_catalogue_publisher NOLOGIN;" >/dev/null
+docker exec -e PGPASSWORD="${LEWO_POSTGRES_PASSWORD}" "${container}" psql -U lewo_migrate -d lewo -v ON_ERROR_STOP=1 -c "CREATE ROLE lewo_account_policy_migration NOLOGIN; CREATE ROLE lewo_account_policy_runtime NOLOGIN; CREATE ROLE lewo_account_policy_admin NOLOGIN; CREATE ROLE lewo_identity_access NOLOGIN; CREATE ROLE lewo_language_profile NOLOGIN; CREATE ROLE lewo_onboarding NOLOGIN; CREATE ROLE lewo_catalogue_publisher NOLOGIN;" >/dev/null
 docker exec -i "${container}" pg_restore --exit-on-error --no-owner -U lewo_migrate -d lewo < "${work}/dump"
 
-checks="$(docker exec -e PGPASSWORD="${LEWO_POSTGRES_PASSWORD}" "${container}" psql -U lewo_migrate -d lewo -Atc "SELECT (SELECT count(*) FROM language_profile.language_catalogue_versions WHERE status='active')=1 AND NOT EXISTS (SELECT 1 FROM identity_access.external_identity_mappings m LEFT JOIN identity_access.product_users u ON u.product_user_id=m.product_user_id WHERE u.product_user_id IS NULL) AND to_regnamespace('account_policy') IS NOT NULL AND to_regclass('language_profile.language_sets') IS NOT NULL AND to_regclass('language_profile.profile_operations') IS NOT NULL AND has_schema_privilege('lewo_account_policy','account_policy','USAGE') AND NOT has_schema_privilege('lewo_account_policy','account_policy','CREATE') AND NOT pg_has_role('lewo_account_policy','lewo_account_policy_admin','MEMBER') AND has_table_privilege('lewo_identity_access','identity_access.product_users','SELECT') AND has_table_privilege('lewo_language_profile','language_profile.language_profiles','SELECT') AND has_table_privilege('lewo_onboarding','onboarding.onboarding_sessions','SELECT') AND NOT has_table_privilege('lewo_identity_access','language_profile.language_profiles','SELECT') AND NOT has_table_privilege('lewo_onboarding','identity_access.product_users','SELECT')")"
+checks="$(docker exec -e PGPASSWORD="${LEWO_POSTGRES_PASSWORD}" "${container}" psql -U lewo_migrate -d lewo -Atc "SELECT (SELECT count(*) FROM language_profile.language_catalogue_versions WHERE status='active')=1 AND NOT EXISTS (SELECT 1 FROM identity_access.external_identity_mappings m LEFT JOIN identity_access.product_users u ON u.product_user_id=m.product_user_id WHERE u.product_user_id IS NULL) AND to_regnamespace('account_policy') IS NOT NULL AND to_regclass('language_profile.language_sets') IS NOT NULL AND to_regclass('language_profile.profile_operations') IS NOT NULL AND has_schema_privilege('lewo_account_policy_runtime','account_policy','USAGE') AND NOT has_schema_privilege('lewo_account_policy_runtime','account_policy','CREATE') AND NOT pg_has_role('lewo_account_policy_runtime','lewo_account_policy_admin','MEMBER') AND has_table_privilege('lewo_identity_access','identity_access.product_users','SELECT') AND has_table_privilege('lewo_language_profile','language_profile.language_profiles','SELECT') AND has_table_privilege('lewo_onboarding','onboarding.onboarding_sessions','SELECT') AND NOT has_table_privilege('lewo_identity_access','language_profile.language_profiles','SELECT') AND NOT has_table_privilege('lewo_onboarding','identity_access.product_users','SELECT')")"
 test "${checks}" = t
 
 elapsed="$(( $(date +%s) - started ))"

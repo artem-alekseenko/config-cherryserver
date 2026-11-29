@@ -15,7 +15,7 @@ psql -v ON_ERROR_STOP=1 \
   -v publisher_pw="${LEWO_CATALOGUE_PUBLISH_PASSWORD}" <<'SQL'
 SELECT CASE WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname='lewo_account_policy_login')
   THEN format('ALTER ROLE lewo_account_policy_login PASSWORD %L', :'account_policy_pw')
-  ELSE format('CREATE ROLE lewo_account_policy_login LOGIN PASSWORD %L IN ROLE lewo_account_policy', :'account_policy_pw') END \gexec
+  ELSE format('CREATE ROLE lewo_account_policy_login LOGIN PASSWORD %L IN ROLE lewo_account_policy_runtime', :'account_policy_pw') END \gexec
 SELECT CASE WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname='lewo_identity_access_login')
   THEN format('ALTER ROLE lewo_identity_access_login PASSWORD %L', :'identity_pw')
   ELSE format('CREATE ROLE lewo_identity_access_login LOGIN PASSWORD %L IN ROLE lewo_identity_access', :'identity_pw') END \gexec
@@ -28,7 +28,7 @@ SELECT CASE WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname='lewo_onboarding_l
 SELECT CASE WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname='lewo_catalogue_publisher_login')
   THEN format('ALTER ROLE lewo_catalogue_publisher_login PASSWORD %L', :'publisher_pw')
   ELSE format('CREATE ROLE lewo_catalogue_publisher_login LOGIN PASSWORD %L IN ROLE lewo_catalogue_publisher', :'publisher_pw') END \gexec
-GRANT lewo_account_policy TO lewo_account_policy_login;
+GRANT lewo_account_policy_runtime TO lewo_account_policy_login;
 GRANT lewo_identity_access TO lewo_identity_access_login;
 GRANT lewo_language_profile TO lewo_language_profile_login;
 GRANT lewo_onboarding TO lewo_onboarding_login;
