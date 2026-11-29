@@ -23,7 +23,7 @@ trap finish EXIT
 test -r "${LEWO_BACKUP_ENCRYPTION_KEY_FILE:?backup key file is required}"
 cp "${LEWO_BACKUP_ENCRYPTION_KEY_FILE}" "${work}/key"
 docker compose --env-file "${root}/secrets/runtime.env" --file "${root}/compose.yml" \
-  exec -T postgres pg_dump --format=custom --no-owner --username=lewo_migrate lewo > "${work}/dump"
+  exec -T postgres pg_dump --format=custom --username=lewo_migrate lewo </dev/null > "${work}/dump"
 gpg --batch --yes --symmetric --cipher-algo AES256 --passphrase-file "${work}/key" \
   --output "${work}/dump.gpg" "${work}/dump"
 sha256sum "${work}/dump.gpg" | sed 's# .*/#  #' > "${work}/dump.gpg.sha256"
