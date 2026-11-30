@@ -25,10 +25,11 @@ lewo_trusted_proxy_peer: 172.20.0.1
 lewo_replica_count: 1
 lewo_database_max_connections: 25
 
-# Scanned lewo-prod build of Lewo commit 16973549b360bce5b0b3a5932613ae1b85212ac5.
-lewo_app_image: ghcr.io/artem-alekseenko/lewo@sha256:3cdcfdec7d82ff791a49d9699c9b9077328367bb38b49793e4dbd02932477fc4
+# LEWO revision: 8bd19df242c3c054324903313716a3b3ec278256
+# CI run: https://github.com/artem-alekseenko/lewo/actions/runs/46491566884
+lewo_app_image: ghcr.io/artem-alekseenko/lewo@sha256:e1379d46569efffb061079e6caf257c34cd9bbb4c027a66a5ee876df337bb6f5
 lewo_image_scan_status: passed
-lewo_sbom_sha256: 074933fd7e6e042b1af08add8b9ebba0aa84ff5d2621394b502b180efcc3cf8a
+lewo_sbom_sha256: 82916c7b9b71f29c07d430c52a327b49596a443d2f9f1c21d12cef5d244f79c5
 lewo_registry_server: ghcr.io
 lewo_catalogue_version: 1
 lewo_catalogue_digest: 600bd8935c75057b72be7cc41d62a959018cf3a2a1f9d0f42e0d350cc7fc9d08

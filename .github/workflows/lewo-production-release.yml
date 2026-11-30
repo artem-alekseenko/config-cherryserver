@@ -1,0 +1,162 @@
+name: Deploy lewo.app
+run-name: Deploy lewo.app from ${{ inputs.revision }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      revision:
+        description: Lewo main commit SHA
+        type: string
+        required: true
+      source_run:
+        description: Lewo CI run ID that published the production candidate
+        type: string
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: config-cherryserver-ansible-apply
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.repository == 'artem-alekseenko/config-cherryserver' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    environment: production
+    env:
+      LEWO_REVISION: ${{ inputs.revision }}
+      LEWO_SOURCE_RUN: ${{ inputs.source_run }}
+      LEWO_INVENTORY: ansible/inventory/production/group_vars/web/lewo.yml
+      ANSIBLE_PIPELINING: 'true'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Create a read-only token for Lewo CI evidence
+        uses: actions/create-github-app-token@v3
+        id: lewo-reader
+        with:
+          client-id: ${{ vars.LEWO_RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.LEWO_RELEASE_APP_PRIVATE_KEY }}
+          owner: artem-alekseenko
+          repositories: lewo
+          permission-actions: read
+          permission-contents: read
+
+      - name: Verify and pin the production candidate
+        id: candidate
+        shell: bash
+        env:
+          GH_TOKEN: ${{ steps.lewo-reader.outputs.token }}
+        run: |
+          [[ "$LEWO_REVISION" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$LEWO_SOURCE_RUN" =~ ^[1-9][0-9]*$ ]]
+          tip=$(gh api repos/artem-alekseenko/lewo/git/ref/heads/main --jq .object.sha)
+          if [[ "$tip" != "$LEWO_REVISION" ]]; then
+            printf 'Skipping %s. Lewo main is at %s.\n' "$LEWO_REVISION" "$tip" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          run_api="repos/artem-alekseenko/lewo/actions/runs/$LEWO_SOURCE_RUN"
+          gh api "$run_api" | jq -e --arg revision "$LEWO_REVISION" '
+            .path == ".github/workflows/ci.yml" and .event == "push" and
+            .head_branch == "main" and .head_sha == $revision and
+            .head_repository.full_name == "artem-alekseenko/lewo" and
+            (.status == "in_progress" or .conclusion == "success")' > /dev/null
+          gh api "$run_api/jobs?per_page=100" | jq -e '
+            any(.jobs[]; .name == "Publish production candidate / Build and check image" and
+              .conclusion == "success")' > /dev/null
+          evidence="$RUNNER_TEMP/lewo-release-evidence"
+          gh run download "$LEWO_SOURCE_RUN" --repo artem-alekseenko/lewo --dir "$evidence" \
+            --name production-release-inputs --name application-and-dependency-sboms
+          image=$(python3 scripts/lewo-production-candidate.py "$LEWO_REVISION" "$LEWO_SOURCE_RUN" \
+            "$evidence/production-release-inputs/lewo-production-image.yml" \
+            "$evidence/application-and-dependency-sboms/application-image.cdx.json" "$LEWO_INVENTORY")
+          git diff --check
+          printf 'image=%s\n' "$image" >> "$GITHUB_OUTPUT"
+
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e7238fd43a15bba460eec2 # v10.3.3
+        if: steps.candidate.outputs.image != ''
+        with:
+          enable-cache: true
+          cache-python: true
+          cache-dependency-glob: uv.lock
+
+      - name: Install Ansible dependencies
+        if: steps.candidate.outputs.image != ''
+        run: |
+          uv python install
+          uv sync --locked --no-dev
+          uv run --locked --no-dev ansible-galaxy collection install -r requirements.yml -p ansible/collections
+
+      - name: Prepare production SSH and Vault
+        if: steps.candidate.outputs.image != ''
+        shell: bash
+        env:
+          VAULT_PASSWORD: ${{ secrets.ANSIBLE_VAULT_PASSWORD }}
+          SSH_KEY: ${{ secrets.ANSIBLE_ADMIN_SSH_KEY }}
+          SSH_HOST: ${{ secrets.VPS_HOST }}
+          SSH_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          : "${VAULT_PASSWORD:?Missing production Vault password}"
+          : "${SSH_KEY:?Missing production SSH key}"
+          : "${SSH_KNOWN_HOSTS:?Missing production SSH host key}"
+          [[ "$SSH_HOST" =~ ^[A-Za-z0-9.:-]+$ ]]
+          umask 077
+          mkdir -p "$HOME/.config/ansible" "$HOME/.ssh"
+          printf '%s' "$VAULT_PASSWORD" > "$HOME/.config/ansible/config-cherryserver.vault_pass"
+          printf '%s\n' "$SSH_KEY" > "$HOME/.ssh/lewo-production"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          printf 'Host ansible-admin_cherryserver\n  HostName %s\n  User ansible-admin\n' "$SSH_HOST" > "$HOME/.ssh/config"
+          printf '  IdentityFile ~/.ssh/lewo-production\n  IdentitiesOnly yes\n  StrictHostKeyChecking yes\n' >> "$HOME/.ssh/config"
+
+      - name: Check, release and verify production
+        id: release
+        if: steps.candidate.outputs.image != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ steps.lewo-reader.outputs.token }}
+          IMAGE_REF: ${{ steps.candidate.outputs.image }}
+        run: |
+          running_image() {
+            ssh -o BatchMode=yes -o ConnectTimeout=15 ansible-admin_cherryserver \
+              'sudo -n docker inspect --format "{{.Config.Image}}" lewo-production-app-1'
+          }
+          previous=$(running_image)
+          printf 'Previous production image: %s\n' "$previous"
+          if [[ "$previous" != "$IMAGE_REF" ]]; then
+            playbook=(uv run --locked --no-dev ansible-playbook ansible/playbooks/lewo-release.yml
+              --limit cherryserver_01 -e lewo_release_approved=true)
+            "${playbook[@]}" --check
+            tip=$(gh api repos/artem-alekseenko/lewo/git/ref/heads/main --jq .object.sha)
+            if [[ "$tip" != "$LEWO_REVISION" ]]; then
+              printf 'Skipping %s after preflight. Lewo main is at %s.\n' "$LEWO_REVISION" "$tip" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            "${playbook[@]}"
+          fi
+          test "$(running_image)" = "$IMAGE_REF"
+          for path in / /live /ready; do
+            code=$(curl -fsS --connect-timeout 5 --max-time 12 --output /dev/null \
+              --write-out '%{http_code}' "https://lewo.app$path")
+            printf '%s HTTP %s\n' "$path" "$code"
+            test "$code" = 200
+          done
+          printf 'verified=true\n' >> "$GITHUB_OUTPUT"
+          printf 'Deployed [%s](https://lewo.app/) with image `%s`.\n' "$LEWO_REVISION" "$IMAGE_REF" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Record the deployed image in production inventory
+        if: steps.release.outputs.verified == 'true'
+        shell: bash
+        run: |
+          if git diff --quiet -- "$LEWO_INVENTORY"; then
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- "$LEWO_INVENTORY"
+          git commit -m "deploy(lewo): record production revision ${LEWO_REVISION:0:12}"
+          git push origin HEAD:refs/heads/main

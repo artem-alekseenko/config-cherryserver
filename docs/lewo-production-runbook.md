@@ -4,10 +4,31 @@ Status: deployed since 2026-11-29. Committed inventory keeps
 `lewo_deployment_enabled: true` and `lewo_release_approved: false`. With these
 values `site.yml` and `lewo.yml` manage the Lewo certificates and monitoring,
 do not publish the certbot standalone `lewo.app` site, and leave the running
-application untouched. A new release or rollback still needs the explicit
-approval flags below.
+application untouched. Successful pushes to Lewo `main` use the dedicated
+production workflow. Manual releases and rollbacks use the approval flags below.
 
-## Safety sequence
+## Automatic release from Lewo main
+
+[Lewo CI](https://github.com/artem-alekseenko/lewo/actions/workflows/ci.yml)
+builds, scans, and publishes the candidate. Its **Deploy lewo.app** job starts
+[the infrastructure workflow](../.github/workflows/lewo-production-release.yml)
+and waits for the result. That workflow checks the current Lewo `main` tip,
+downloads the evidence from the successful publication job, and verifies the
+SBOM checksum. It serializes releases with Ansible apply, runs the existing
+playbook with check mode before apply, and verifies the running digest and
+public HTTP responses. It then records the deployed pin in this repository.
+
+Both repositories use `LEWO_RELEASE_APP_CLIENT_ID` and
+`LEWO_RELEASE_APP_PRIVATE_KEY` for the private GitHub App installed on `lewo`
+and `config-cherryserver`. The Lewo job requests Actions write access only to
+`config-cherryserver`. The infrastructure job requests read access only to
+Lewo CI and its refs. SSH and Vault secrets are in this repository's production
+environment.
+
+To pause automatic releases, disable the **Deploy lewo.app** workflow in this
+repository. Use the manual release procedure below for fallback.
+
+## Manual release safety sequence
 
 1. Review the diff and all unresolved prerequisites in `lewo-prerequisites.md`.
 2. Obtain separate approval for check mode. Do not combine this with apply approval.
