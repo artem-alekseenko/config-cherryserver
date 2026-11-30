@@ -62,7 +62,7 @@ server {
     limit_req zone=lewo_connection_rate burst={{ lewo_proxy_limits.connection_rate_burst }} nodelay;
     limit_req_status 429;
 
-    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' {{ lewo_csp_connect_sources | join(' ') }}; frame-src {{ lewo_csp_frame_sources | join(' ') }}; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self' https://accounts.google.com" always;
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self' https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' {{ lewo_csp_connect_sources | join(' ') }}; frame-src {{ lewo_csp_frame_sources | join(' ') }}; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self' https://accounts.google.com" always;
     add_header Cross-Origin-Opener-Policy "same-origin-allow-popups" always;
     add_header Cross-Origin-Resource-Policy "same-origin" always;
     add_header Referrer-Policy "strict-origin-when-cross-origin" always;

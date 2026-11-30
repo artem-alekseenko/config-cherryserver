@@ -224,6 +224,8 @@
           - "'LEWO_FIREBASE_PROJECT_ID: lewo-prod' in rendered_compose"
           - "'LEWO_FIREBASE_PROJECT_ID=lewo-prod' in rendered_runtime_env"
           - "'\"firebase_project_id\": \"lewo-prod\"' in rendered_release_metadata"
+          - >-
+            "script-src 'self' https://apis.google.com;" in rendered_lewo_nginx
           - "'https://lewo-prod.firebaseapp.com' in rendered_lewo_nginx"
           - "'https://identitytoolkit.googleapis.com' in rendered_lewo_nginx"
           - "'https://securetoken.googleapis.com' in rendered_lewo_nginx"
