@@ -260,6 +260,42 @@
     mode: "0640"
   when: lewo_current_release.stat.exists
 
+- name: Lewo | Read the current release backup policy
+  ansible.builtin.slurp:
+    src: "{{ lewo_release_metadata_file }}"
+  register: lewo_current_release_data
+  when: lewo_current_release.stat.exists
+
+- name: Lewo | Configure backup lifecycle only for a new or changed policy
+  vars:
+    lewo_current_backup_policy: "{{ lewo_current_release_data.content | default('{}' | b64encode) | b64decode | from_json }}"
+  ansible.builtin.command:
+    argv:
+      - docker
+      - run
+      - --rm
+      - --network
+      - host
+      - --env-file
+      - "{{ lewo_env_file }}"
+      - "{{ lewo_minio_client_image }}"
+      - sh
+      - -eu
+      - -c
+      - |
+        case "$LEWO_S3_ENDPOINT" in http://*|https://*) url="$LEWO_S3_ENDPOINT" ;; *) url="https://$LEWO_S3_ENDPOINT" ;; esac
+        mc alias set lewo "$url" "$LEWO_BACKUP_S3_ACCESS_KEY" "$LEWO_BACKUP_S3_SECRET_KEY" >/dev/null
+        printf '{"Rules":[{"ID":"lewo-expire","Status":"Enabled","Filter":{"Prefix":""},"Expiration":{"Days":%s}},{"ID":"lewo-expire-markers","Status":"Enabled","Filter":{"Prefix":""},"Expiration":{"ExpiredObjectDeleteMarker":true}}]}\n' "$LEWO_BACKUP_RETENTION_DAYS" |
+          mc ilm import "lewo/$LEWO_S3_BACKUP_BUCKET"
+  changed_when: true
+  # Earlier Lewo production releases applied this bucket and 90-day policy in backup.sh.
+  when:
+    - not ansible_check_mode
+    - >-
+      not lewo_current_release.stat.exists
+      or lewo_current_backup_policy.backup_bucket | default('lewo-prod-backups') != lewo_s3_backup_bucket
+      or lewo_current_backup_policy.backup_retention_days | default(90) | int != lewo_retention.backup_deletion_days | int
+
 - name: Lewo | Take pre-release encrypted backup for an existing release
   ansible.builtin.systemd_service:
     name: lewo-backup.service

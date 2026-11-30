@@ -3,9 +3,10 @@
 The daily systemd timer runs PostgreSQL 19.0 `pg_dump` from the pinned database
 container, keeping object owners and privileges of the `lewo` database (roles
 themselves are recreated from Vault), encrypts with independent AES-256 key material, creates an independent
-SHA-256 sidecar, uploads both off-host, and configures server-side expiry no later
-than the central 90-day policy. Node Exporter textfile metrics report success,
-failure, and missed (>25h) execution. Target RPO is 24 hours.
+SHA-256 sidecar and uploads both off-host. The release playbook configures
+server-side expiry on initial setup and when the backup bucket or retention
+changes. Regular backups reuse that policy. Node Exporter textfile metrics
+report success, failure, and missed (>25h) execution. Target RPO is 24 hours.
 
 The quarterly drill downloads the newest ciphertext and checksum, verifies the
 checksum before decryption, starts a uniquely named PostgreSQL 19.0 container and

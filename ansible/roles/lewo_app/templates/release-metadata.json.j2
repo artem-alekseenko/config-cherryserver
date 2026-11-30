@@ -8,6 +8,8 @@
   "firebase_project_id": "{{ lewo_firebase_project_id }}",
   "experiment_status": "{{ lewo_experiment_status }}",
   "migration_backward_compatible": {{ lewo_migrations_backward_compatible | bool | lower }},
+  "backup_bucket": "{{ lewo_s3_backup_bucket }}",
+  "backup_retention_days": {{ lewo_retention.backup_deletion_days | int }},
   "sbom_sha256": "{{ lewo_sbom_sha256 }}",
   "scan_status": "{{ lewo_image_scan_status }}"
 }
