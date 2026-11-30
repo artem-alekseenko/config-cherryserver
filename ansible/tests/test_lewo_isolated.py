@@ -23,12 +23,16 @@ class IsolatedReleaseTests(unittest.TestCase):
         release = read_yaml("ansible/playbooks/lewo-test-release.yml")[0]
         self.assertEqual(release["tasks"][0]["ansible.builtin.import_role"]["tasks_from"], "release")
 
-    def test_certbot_preserves_site_but_keeps_initial_http_bootstrap(self):
+    def test_certbot_preserves_managed_site_in_both_publication_phases(self):
         tasks = read_yaml("ansible/roles/certbot/tasks/main.yml")
         http = next(task for task in tasks if task.get("vars", {}).get("certbot_standalone_phase") == "http")
         tls = next(task for task in tasks if task.get("vars", {}).get("certbot_standalone_phase") == "tls")
-        self.assertNotIn("lewo_isolated_site_managed", str(http.get("when")))
-        self.assertIn("lewo_isolated_site_managed", str(tls.get("when")))
+        for task in (http, tls):
+            self.assertTrue(any(
+                "lewo_isolated_release_enabled | default(false) | bool" in condition
+                and "certbot_certificate.cert_name == 'test.lewo.app'" in condition
+                for condition in task["when"]
+            ))
 
     def test_health_retries_and_has_a_bounded_failure(self):
         script = ROOT / "ansible/roles/lewo_isolated_test/files/direct-health.sh"

@@ -1,9 +1,6 @@
 ---
-# Preserve the published test site during ordinary certificate management.
-# Initial issuance still publishes the HTTP ACME bootstrap when needed.
-lewo_isolated_site_managed: true
+# The test release manages the nginx site and its HTTP ACME route.
+# For initial certificate issuance, set this to false until the lineage exists.
+lewo_isolated_release_enabled: true
 
-# The GHCR password is not this file. Define the encrypted inventory
-# variable vault_lewo_test_registry_password with Ansible Vault in the
-# config-cherryserver inventory for group web. Do not write the password
-# here.
+# The encrypted GHCR credential is in lewo-test-vault.yml for this group.

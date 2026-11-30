@@ -13,7 +13,8 @@
     fail_msg: "production path is refused"
 
 - name: Gather the remote operator uid
-  become: false
+  vars:
+    ansible_become: false
   ansible.builtin.command:
     argv:
       - /usr/bin/id
@@ -22,7 +23,8 @@
   changed_when: false
 
 - name: Gather the remote operator gid
-  become: false
+  vars:
+    ansible_become: false
   ansible.builtin.command:
     argv:
       - /usr/bin/id

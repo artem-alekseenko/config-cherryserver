@@ -1,0 +1,3 @@
+---
+- name: Release the isolated test stand from the Lewo runbook
+  ansible.builtin.import_playbook: lewo-test-release.yml

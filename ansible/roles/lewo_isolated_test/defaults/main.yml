@@ -1,3 +1,3 @@
 ---
-# Ordinary certificate management preserves the published test site when set.
-lewo_isolated_site_managed: false
+# Preserve the isolated nginx site during standalone certificate publication.
+lewo_isolated_release_enabled: false
