@@ -178,14 +178,26 @@ class ManifestTests(unittest.TestCase):
         loaded = {"RepoDigests": [IMAGE], "Id": MANIFEST.local_config_id, "Os": "linux",
                   "Architecture": "amd64", "Config": config}
         with patch.object(host, "docker") as docker:
-            docker.return_value = json.dumps([loaded])
-            host.image(IMAGE, MANIFEST.local_config_id, MANIFEST.build_sha)
+            for image_id in (MANIFEST.local_config_id, DIGEST):
+                with self.subTest(image_id=image_id):
+                    docker.return_value = json.dumps([loaded | {"Id": image_id}])
+                    host.image(IMAGE, MANIFEST.local_config_id, MANIFEST.build_sha)
             for tamper in ({"Architecture": "arm64"}, {"Config": config | {"User": "65532"}},
                            {"Config": config | {"Labels": {"org.opencontainers.image.revision": REVISION}}},
-                           {"Id": DIGEST}, {"RepoDigests": []}):
+                           {"Id": "sha256:" + "0" * 64}, {"RepoDigests": []}):
                 with self.subTest(tamper=tamper), self.assertRaises(ValueError):
                     docker.return_value = json.dumps([loaded | tamper])
                     host.image(IMAGE, MANIFEST.local_config_id, MANIFEST.build_sha)
+
+        running = {"Config": {"Image": IMAGE}, "State": {"Running": True}}
+        with patch.object(host, "docker") as docker:
+            for image_id in (MANIFEST.local_config_id, DIGEST):
+                with self.subTest(container_image_id=image_id):
+                    docker.return_value = json.dumps([running | {"Image": image_id}])
+                    host.running("lewo-production", IMAGE, MANIFEST.local_config_id)
+            docker.return_value = json.dumps([running | {"Image": "sha256:" + "0" * 64}])
+            with self.assertRaises(ValueError):
+                host.running("lewo-production", IMAGE, MANIFEST.local_config_id)
 
 
 class ReleaseTests(unittest.TestCase):
@@ -267,8 +279,11 @@ class ReleaseTests(unittest.TestCase):
         with patch.object(release, "compatible_delta", return_value=True) as compare:
             self.assertEqual(release.choose_route(Path("."), live, new)[::2], ("app-only", False))
             compare.assert_called_once_with(Path("."), old["revision"], REVISION)
+            containerd = live | {"config_id": old["image"].partition("@")[2]}
+            self.assertEqual(release.choose_route(Path("."), containerd, new)[::2], ("app-only", False))
         updated = live | {"pin": IMAGE, "running": IMAGE, "config_id": new["local_config_id"], "pending": new}
         self.assertEqual(release.choose_route(Path("."), updated, new)[::2], ("app-only", True))
+        self.assertEqual(release.choose_route(Path("."), updated | {"config_id": DIGEST}, new)[::2], ("app-only", True))
         self.assertEqual(release.choose_route(Path("."), updated | {"topology": "different"}, new)[::2], ("full", False))
         self.assertEqual(release.choose_route(Path("."), updated | {"dependencies_ok": False}, new)[::2], ("full", False))
         self.assertEqual(release.choose_route(Path("."), live | {"confirmed": None}, new)[::2], ("full", False))

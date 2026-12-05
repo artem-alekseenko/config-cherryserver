@@ -118,11 +118,18 @@ def same_candidate(record, candidate):
     return record and all(record.get(key) == candidate[key] for key in ("image", "local_config_id", "build_sha", "revision"))
 
 
+def running_matches(state, record):
+    image = record.get("image")
+    config = record.get("local_config_id")
+    return (isinstance(image, str) and bool(config) and state["running"] == image
+            and state["config_id"] in (config, image.partition("@")[2]))
+
+
 def consistent(state, record, version):
     return bool(record and state["dependencies_ok"] and state["topology"]
                 and state["topology"] == record.get("host_topology")
-                and record.get("config_version") == version and state["running"] == record.get("image")
-                and state["pin"] == state["running"] and state["config_id"] == record.get("local_config_id"))
+                and record.get("config_version") == version and running_matches(state, record)
+                and state["pin"] == state["running"])
 
 
 def compatible_delta(repo, old, new):
@@ -145,7 +152,7 @@ def choose_route(repo, state, candidate):
             return pending["route"], "Finish the interrupted confirmation of the running candidate", True
     if not consistent(state, confirmed, version) or (state["metadata"] or {}).get("image") != state["running"]:
         return "full", "Confirmed base, infrastructure fingerprint or dependency state differs", False
-    if state["running"] == candidate["image"] and state["config_id"] == candidate["local_config_id"]:
+    if running_matches(state, candidate):
         return confirmed["route"], "The verified digest already runs on the current topology", True
     if confirmed.get("public_input_sha256") != candidate["public_input_sha256"]:
         return "full", "External build inputs changed", False
