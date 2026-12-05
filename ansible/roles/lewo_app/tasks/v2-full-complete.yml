@@ -17,7 +17,7 @@
           - lewo_v2_snapshot.topology is string
           - lewo_v2_snapshot.dependencies_ok
           - lewo_v2_snapshot.running == lewo_v2.image
-          - lewo_v2_snapshot.config_id == lewo_v2.local_config_id
+          - lewo_v2_snapshot.config_id in [lewo_v2.local_config_id, lewo_v2.image.split('@')[-1]]
           - lewo_v2_snapshot.pin == lewo_v2.image
 
     - name: Lewo | Save the completed full release for retry

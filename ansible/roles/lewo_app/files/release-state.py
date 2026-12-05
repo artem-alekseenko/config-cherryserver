@@ -29,7 +29,9 @@ def registry(ref, config):
 
 def image(ref, config, build):
     inspected, = json.loads(docker("image", "inspect", ref))
-    if (ref not in inspected["RepoDigests"] or inspected["Id"] != config
+    # The containerd store uses the manifest digest as the image ID. The
+    # registry check has already verified the config digest inside that manifest.
+    if (ref not in inspected["RepoDigests"] or inspected["Id"] not in (config, ref.partition("@")[2])
             or (inspected["Os"], inspected["Architecture"]) != ("linux", "amd64")
             or inspected["Config"]["User"] != "65532:65532"
             or inspected["Config"]["Labels"]["org.opencontainers.image.revision"] != build):
@@ -85,6 +87,7 @@ def snapshot(root, env, metadata, paths):
     return {
         "running": app["Config"]["Image"] if app and app["State"]["Running"] else None,
         "container_image": app["Config"]["Image"] if app else None,
+        # This field holds Docker's image ID, which depends on the image store.
         "config_id": app["Image"] if app and app["State"]["Running"] else None,
         "container_id": app["Id"] if app and app["State"]["Running"] else None,
         "pin": pins[0] if len(pins) == 1 else None,
@@ -99,11 +102,13 @@ def snapshot(root, env, metadata, paths):
 
 def running(project, ref, config):
     container, = json.loads(docker("inspect", f"{project}-app-1"))
-    if not config:
+    if config:
+        expected_ids = (config, ref.partition("@")[2])
+    else:
         previous, = json.loads(docker("image", "inspect", ref))
-        config = previous["Id"]
+        expected_ids = (previous["Id"],)
     if (not container["State"]["Running"] or container["Config"]["Image"] != ref
-            or container["Image"] != config):
+            or container["Image"] not in expected_ids):
         raise ValueError("Running application image does not match the expected image")
 
 
