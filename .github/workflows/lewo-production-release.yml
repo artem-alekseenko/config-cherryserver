@@ -72,6 +72,9 @@ jobs:
         id: lewo-v2-reader
         if: inputs.protocol_version == '2'
         uses: actions/create-github-app-token@v3
+        env:
+          # v3 reads permission inputs from the environment, but its metadata omits Actions Variables.
+          INPUT_PERMISSION-ACTIONS-VARIABLES: read
         with:
           client-id: ${{ vars.LEWO_RELEASE_APP_CLIENT_ID }}
           private-key: ${{ secrets.LEWO_RELEASE_APP_PRIVATE_KEY }}
@@ -80,7 +83,6 @@ jobs:
           permission-actions: read
           permission-contents: read
           permission-pull-requests: read
-          permission-variables: read
 
       - name: Verify the v2 candidate before accessing production
         id: candidate-v2
