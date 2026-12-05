@@ -1,0 +1,15 @@
+---
+- name: Lewo | Require the production host, approval and reviewed v2 metadata
+  ansible.builtin.assert:
+    that:
+      - inventory_hostname == 'cherryserver_01'
+      - ansible_play_hosts_all | length == 1
+      - lewo_deployment_enabled | bool
+      - lewo_release_approved | bool
+      - lewo_v2 is mapping
+      - lewo_v2.image is match('^ghcr[.]io/artem-alekseenko/lewo@sha256:[0-9a-f]{64}$')
+      - lewo_v2.local_config_id is match('^sha256:[0-9a-f]{64}$')
+      - lewo_v2.build_sha is match('^[0-9a-f]{40}$')
+      - lewo_v2.revision is match('^[0-9a-f]{40}$')
+      - lewo_v2.events is defined
+      - not ansible_check_mode

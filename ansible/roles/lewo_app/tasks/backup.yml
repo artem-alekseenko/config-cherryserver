@@ -1,0 +1,34 @@
+---
+- name: Lewo | Record backup start
+  ansible.builtin.include_tasks: v2-event.yml
+  vars:
+    lewo_event_name: backup_started_at
+
+- name: Lewo | Take pre-release encrypted backup for an existing release
+  ansible.builtin.systemd_service:
+    name: lewo-backup.service
+    state: started
+
+- name: Lewo | Read the encrypted off-host backup report
+  ansible.builtin.slurp:
+    src: "{{ lewo_app_root }}/backup/reports/latest.json"
+  register: lewo_v2_backup_report
+  when: lewo_v2 is defined
+
+- name: Lewo | Require a fresh successfully encrypted backup
+  vars:
+    lewo_backup_result: "{{ lewo_v2_backup_report.content | b64decode | from_json }}"
+    lewo_backup_started: "{{ lookup('file', lewo_v2.events ~ '/backup_started_at') | regex_replace('[-:]', '') }}"
+  ansible.builtin.assert:
+    that:
+      - lewo_backup_result.schema_version == 'lewo-backup/1'
+      - lewo_backup_result.status == 'success'
+      - lewo_backup_result.encrypted is sameas true
+      - lewo_backup_result.checksum is match('^[0-9a-f]{64}$')
+      - lewo_backup_result.timestamp >= lewo_backup_started
+  when: lewo_v2 is defined
+
+- name: Lewo | Record successful backup completion
+  ansible.builtin.include_tasks: v2-event.yml
+  vars:
+    lewo_event_name: backup_completed_at

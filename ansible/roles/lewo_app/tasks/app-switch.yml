@@ -1,0 +1,20 @@
+---
+- name: Lewo | Replace the exact immutable application pin atomically
+  ansible.builtin.lineinfile:
+    path: "{{ lewo_env_file }}"
+    regexp: '^LEWO_APP_IMAGE='
+    line: "LEWO_APP_IMAGE={{ lewo_v2.image }}"
+    mode: "0600"
+  no_log: true
+
+- name: Lewo | Recreate the app without dependencies
+  ansible.builtin.command:
+    argv: [docker, compose, --env-file, "{{ lewo_env_file }}", --file, "{{ lewo_compose_file }}",
+           up, --detach, --no-deps, --pull, never, --force-recreate, app]
+  changed_when: true
+  no_log: true
+
+- name: Lewo | Record application switch completion
+  ansible.builtin.include_tasks: v2-event.yml
+  vars:
+    lewo_event_name: switched_at

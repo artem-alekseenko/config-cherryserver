@@ -1,0 +1,17 @@
+---
+- name: Lewo | Authenticate to private registry without logging credentials
+  ansible.builtin.command:
+    argv:
+      - docker
+      - login
+      - "{{ lewo_registry_server }}"
+      - --username
+      - "{{ vault_lewo_registry_username }}"
+      - --password-stdin
+    stdin: "{{ vault_lewo_registry_password }}"
+  changed_when: true
+  no_log: true
+  when:
+    - vault_lewo_registry_username is defined
+    - vault_lewo_registry_password is defined
+    - lewo_registry_server | length > 0

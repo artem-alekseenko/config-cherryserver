@@ -13,10 +13,19 @@ RUN_PREFIX = "https://github.com/artem-alekseenko/lewo/actions/runs/"
 INVENTORY_RELEASE = re.compile(
     rf"^(?:# Scanned lewo-prod build of Lewo commit {SHA}\.\n"
     rf"|# LEWO revision: {SHA}\n# CI run: {re.escape(RUN_PREFIX)}[1-9][0-9]*\n)"
+    rf"(?:# LEWO v2: attempt=[1-9][0-9]* build={SHA} previous=(?:none|sha256:{DIGEST}) "
+    rf"public_input_sha256={DIGEST}\n)?"
     rf"lewo_app_image: {IMAGE}\nlewo_image_scan_status: passed\n"
     rf"lewo_sbom_sha256: {DIGEST}$",
     re.MULTILINE,
 )
+
+
+def release_record(contents):
+    matches = list(INVENTORY_RELEASE.finditer(contents))
+    if len(matches) != 1:
+        raise ValueError("Expected one existing Lewo release record in inventory")
+    return matches[0].group()
 
 
 def pin_candidate(revision, run_id, candidate, sbom, inventory):
@@ -40,9 +49,7 @@ def pin_candidate(revision, run_id, candidate, sbom, inventory):
         raise ValueError("CI evidence does not match the revision, run, scan result or SBOM")
 
     contents = inventory.read_text(encoding="utf-8")
-    if len(INVENTORY_RELEASE.findall(contents)) != 1:
-        raise ValueError("Expected one existing Lewo release record in inventory")
-    inventory.write_text(INVENTORY_RELEASE.sub("\n".join(expected), contents), encoding="utf-8")
+    inventory.write_text(contents.replace(release_record(contents), "\n".join(expected), 1), encoding="utf-8")
     return lines[2].removeprefix("lewo_app_image: ")
 
 

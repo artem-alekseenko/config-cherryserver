@@ -1,0 +1,22 @@
+---
+- name: "Lewo | Check public {{ lewo_public_probe.path }}"
+  ansible.builtin.uri:
+    url: "https://{{ lewo_domain }}{{ lewo_public_probe.path }}"
+    status_code: 200
+    return_content: "{{ lewo_public_probe.status | length > 0 }}"
+    follow_redirects: none
+    timeout: 8
+  register: lewo_public_health
+  retries: 5
+  delay: 2
+  until:
+    - lewo_public_health.status == 200
+    - "lewo_public_probe.status == '' or lewo_public_health.json | default({}) == {'status': lewo_public_probe.status}"
+  delegate_to: localhost
+  become: false
+
+- name: Lewo | Record the public HTTP confirmation
+  ansible.builtin.include_tasks: v2-event.yml
+  vars:
+    lewo_event_name: "{{ lewo_public_probe.event }}"
+  when: lewo_probe_record | default(true) | bool

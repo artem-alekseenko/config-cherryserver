@@ -15,6 +15,12 @@
           lewo_release_approved=true only after separate production approval.
 
   tasks:
+    - name: Protect and verify the full v2 release before application
+      ansible.builtin.include_role:
+        name: lewo_app
+        tasks_from: v2-full-prepare
+      when: lewo_v2 is defined
+
     - name: Release Lewo through the existing application-only entry point
       ansible.builtin.import_role:
         name: lewo_site
@@ -23,3 +29,9 @@
 
     - name: Configure monitoring after release
       ansible.builtin.import_tasks: tasks/monitoring.yml
+
+    - name: Verify full v2 release after monitoring
+      ansible.builtin.include_role:
+        name: lewo_app
+        tasks_from: v2-full-complete
+      when: lewo_v2 is defined

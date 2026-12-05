@@ -1,0 +1,9 @@
+---
+- name: "Lewo | Record {{ lewo_event_name }}"
+  ansible.builtin.copy:
+    content: "{{ now(utc=true, fmt='%Y-%m-%dT%H:%M:%SZ') }}\n"
+    dest: "{{ lewo_v2.events }}/{{ lewo_event_name }}"
+    mode: "0600"
+  delegate_to: localhost
+  become: false
+  when: lewo_v2 is defined

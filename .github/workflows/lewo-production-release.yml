@@ -4,6 +4,14 @@ run-name: Deploy lewo.app from ${{ inputs.revision }}
 on:
   workflow_dispatch:
     inputs:
+      protocol_version:
+        description: Release protocol (omit or use 1 for legacy, 2 for prebuilt)
+        type: string
+        required: false
+      source_attempt:
+        description: Candidate run attempt (required for protocol 2)
+        type: string
+        required: false
       revision:
         description: Lewo main commit SHA
         type: string
@@ -27,16 +35,29 @@ jobs:
     timeout-minutes: 40
     environment: production
     env:
+      LEWO_PROTOCOL_VERSION: ${{ inputs.protocol_version }}
+      LEWO_SOURCE_ATTEMPT: ${{ inputs.source_attempt }}
       LEWO_REVISION: ${{ inputs.revision }}
       LEWO_SOURCE_RUN: ${{ inputs.source_run }}
       LEWO_INVENTORY: ansible/inventory/production/group_vars/web/lewo.yml
       ANSIBLE_PIPELINING: 'true'
     steps:
+      - name: Capture runner start
+        if: inputs.protocol_version == '2' && github.run_attempt == 1
+        run: |
+          umask 077
+          mkdir -p "$RUNNER_TEMP/lewo-v2"
+          date -u +%Y-%m-%dT%H:%M:%SZ > "$RUNNER_TEMP/lewo-v2/runner_started_at"
+
       - uses: actions/checkout@v7
         with:
           ref: main
 
-      - name: Create a read-only token for Lewo CI evidence
+      - name: Validate release dispatch
+        run: python3 scripts/lewo_release/release.py validate "$RUNNER_TEMP/lewo-v2"
+
+      - name: Create a read-only token for legacy Lewo CI evidence
+        if: inputs.protocol_version != '2'
         uses: actions/create-github-app-token@v3
         id: lewo-reader
         with:
@@ -47,7 +68,29 @@ jobs:
           permission-actions: read
           permission-contents: read
 
-      - name: Verify and pin the production candidate
+      - name: Create a read-only token for Lewo v2 evidence
+        id: lewo-v2-reader
+        if: inputs.protocol_version == '2'
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.LEWO_RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.LEWO_RELEASE_APP_PRIVATE_KEY }}
+          owner: artem-alekseenko
+          repositories: lewo
+          permission-actions: read
+          permission-contents: read
+          permission-pull-requests: read
+          permission-variables: read
+
+      - name: Verify the v2 candidate before accessing production
+        id: candidate-v2
+        if: inputs.protocol_version == '2'
+        env:
+          GH_TOKEN: ${{ steps.lewo-v2-reader.outputs.token }}
+        run: python3 scripts/lewo_release/release.py verify "$RUNNER_TEMP/lewo-v2"
+
+      - name: Verify and pin the legacy production candidate
+        if: inputs.protocol_version != '2'
         id: candidate
         shell: bash
         env:
@@ -79,7 +122,7 @@ jobs:
           printf 'image=%s\n' "$image" >> "$GITHUB_OUTPUT"
 
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
-        if: steps.candidate.outputs.image != ''
+        if: steps.candidate.outputs.image != '' || steps.candidate-v2.outputs.verified == 'true'
         with:
           version: '0.13.8'
           enable-cache: true
@@ -87,14 +130,14 @@ jobs:
           cache-dependency-glob: uv.lock
 
       - name: Install Ansible dependencies
-        if: steps.candidate.outputs.image != ''
+        if: steps.candidate.outputs.image != '' || steps.candidate-v2.outputs.verified == 'true'
         run: |
           uv python install
           uv sync --locked --no-dev
           uv run --locked --no-dev ansible-galaxy collection install -r requirements.yml -p ansible/collections
 
       - name: Prepare production SSH and Vault
-        if: steps.candidate.outputs.image != ''
+        if: steps.candidate.outputs.image != '' || steps.candidate-v2.outputs.verified == 'true'
         shell: bash
         env:
           VAULT_PASSWORD: ${{ secrets.ANSIBLE_VAULT_PASSWORD }}
@@ -114,7 +157,13 @@ jobs:
           printf 'Host ansible-admin_cherryserver\n  HostName %s\n  User ansible-admin\n' "$SSH_HOST" > "$HOME/.ssh/config"
           printf '  IdentityFile ~/.ssh/lewo-production\n  IdentitiesOnly yes\n  StrictHostKeyChecking yes\n' >> "$HOME/.ssh/config"
 
-      - name: Check, release and verify production
+      - name: Deploy the verified prebuilt candidate
+        if: steps.candidate-v2.outputs.verified == 'true'
+        env:
+          GH_TOKEN: ${{ steps.lewo-v2-reader.outputs.token }}
+        run: uv run --locked --no-dev python scripts/lewo_release/release.py deploy "$RUNNER_TEMP/lewo-v2"
+
+      - name: Check, release and verify legacy production
         id: release
         if: steps.candidate.outputs.image != ''
         shell: bash
@@ -161,3 +210,15 @@ jobs:
           git add -- "$LEWO_INVENTORY"
           git commit -m "deploy(lewo): record production revision ${LEWO_REVISION:0:12}"
           git push origin HEAD:refs/heads/main
+
+      - name: Write the first-attempt release result
+        if: ${{ !cancelled() && inputs.protocol_version == '2' && github.run_attempt == 1 }}
+        run: python3 scripts/lewo_release/release.py finish "$RUNNER_TEMP/lewo-v2"
+
+      - name: Upload the immutable release result
+        if: ${{ !cancelled() && inputs.protocol_version == '2' && github.run_attempt == 1 }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: production-release-result-1
+          path: ${{ runner.temp }}/lewo-v2/release-result.json
+          if-no-files-found: error

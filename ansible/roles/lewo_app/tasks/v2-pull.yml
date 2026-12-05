@@ -1,0 +1,44 @@
+---
+- name: Lewo | Check free space before downloading the immutable image
+  ansible.builtin.command:
+    argv: [df, --output=avail, -B1, /]
+  register: lewo_v2_disk
+  changed_when: false
+
+- name: Lewo | Require backup and download headroom
+  ansible.builtin.assert:
+    that: lewo_v2_disk.stdout_lines[-1] | trim | int >= lewo_min_available_root_bytes | int
+
+- name: Lewo | Set up private registry access
+  ansible.builtin.include_tasks: registry-login.yml
+
+- name: Lewo | Verify the registry manifest and config descriptor by digest
+  ansible.builtin.script:
+    cmd: >-
+      release-state.py registry {{ lewo_v2.image | quote }}
+      {{ lewo_v2.local_config_id | quote }}
+    executable: python3
+  changed_when: false
+
+- name: Lewo | Record application pull start
+  ansible.builtin.include_tasks: v2-event.yml
+  vars:
+    lewo_event_name: pull_started_at
+
+- name: Lewo | Pull a single application image by manifest digest
+  ansible.builtin.command:
+    argv: [docker, pull, --platform, linux/amd64, "{{ lewo_v2.image }}"]
+  changed_when: true
+
+- name: Lewo | Record application pull completion
+  ansible.builtin.include_tasks: v2-event.yml
+  vars:
+    lewo_event_name: pull_completed_at
+
+- name: Lewo | Verify the pulled image config, build label, platform and user
+  ansible.builtin.script:
+    cmd: >-
+      release-state.py image {{ lewo_v2.image | quote }}
+      {{ lewo_v2.local_config_id | quote }} {{ lewo_v2.build_sha | quote }}
+    executable: python3
+  changed_when: false

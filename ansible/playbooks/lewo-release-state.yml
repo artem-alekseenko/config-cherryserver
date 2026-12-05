@@ -1,0 +1,11 @@
+---
+- name: Read or confirm the Lewo v2 release state
+  hosts: web
+  become: true
+  gather_facts: false
+
+  tasks:
+    - name: Read or confirm the guarded release state
+      ansible.builtin.import_role:
+        name: lewo_app
+        tasks_from: v2-state

@@ -1,0 +1,11 @@
+---
+- name: Explicitly release only the Lewo production application
+  hosts: web
+  become: true
+  gather_facts: false
+
+  tasks:
+    - name: Run the guarded application update
+      ansible.builtin.import_role:
+        name: lewo_app
+        tasks_from: app-only

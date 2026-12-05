@@ -1,0 +1,16 @@
+---
+- name: Lewo | Check full v2 release approval
+  ansible.builtin.import_tasks: v2-approval.yml
+
+- name: Lewo | Verify and pull the candidate before touching the active release
+  ansible.builtin.include_tasks: v2-pull.yml
+
+- name: Lewo | Check the same base used to choose the full route
+  ansible.builtin.include_tasks: v2-base.yml
+
+- name: Lewo | Protect the existing database before applying changes
+  ansible.builtin.include_tasks: backup.yml
+  when: lewo_v2_snapshot.metadata is mapping or lewo_v2_snapshot.postgres_present
+
+- name: Lewo | Check Lewo main before applying topology changes
+  ansible.builtin.include_tasks: v2-tip.yml

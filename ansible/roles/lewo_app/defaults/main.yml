@@ -31,6 +31,7 @@ lewo_catalogue_variant_count: 14
 lewo_product_mode: guided-only
 lewo_experiment_status: draft
 lewo_firebase_project_id: lewo-prod
+lewo_compose_project: lewo-production
 lewo_compose_file: "{{ lewo_app_root }}/compose.yml"
 lewo_env_file: "{{ lewo_app_root }}/secrets/runtime.env"
 lewo_release_metadata_file: "{{ lewo_app_root }}/release/current.json"

@@ -1,0 +1,7 @@
+---
+- name: Lewo | Re-read the runtime immediately before a guarded operation
+  ansible.builtin.include_tasks: v2-snapshot.yml
+
+- name: Lewo | Require the same runtime state used to choose the route
+  ansible.builtin.assert:
+    that: lewo_v2_snapshot == lewo_v2.base

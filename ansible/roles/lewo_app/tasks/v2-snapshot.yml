@@ -1,0 +1,31 @@
+---
+- name: Lewo | Read Compose, runtime pin, dependencies and release records
+  ansible.builtin.script:
+    cmd: >-
+      release-state.py snapshot {{ lewo_app_root | quote }} {{ lewo_env_file | quote }}
+      {{ lewo_release_metadata_file | quote }} {{ lewo_compose_file | quote }} {{ lewo_env_file | quote }}
+      {{ lewo_nginx_site_file | quote }} {{ lewo_nginx_enabled_file | quote }}
+      /etc/nginx/nginx.conf
+      {{ (lewo_app_root ~ '/config/otel-collector.yml') | quote }}
+      {{ (lewo_app_root ~ '/config/config.alloy') | quote }}
+      {{ (lewo_app_root ~ '/config/loki.yml') | quote }}
+      {{ (lewo_app_root ~ '/config/tempo.yml') | quote }}
+      {{ (lewo_app_root ~ '/secrets/deleted-identity.hmac') | quote }}
+      {{ (lewo_app_root ~ '/secrets/operation-digest.hmac') | quote }}
+      {{ (lewo_app_root ~ '/secrets/event-digest.hmac') | quote }}
+      {{ (lewo_app_root ~ '/secrets/timing-anchor.hmac') | quote }}
+      {{ (lewo_app_root ~ '/secrets/backup-encryption.key') | quote }}
+      {{ (lewo_app_root ~ '/scripts/backup.sh') | quote }}
+      {{ (lewo_app_root ~ '/scripts/grant-login-roles.sh') | quote }}
+      {{ (lewo_app_root ~ '/scripts/verify-release-state.sh') | quote }}
+      {{ (lewo_app_root ~ '/scripts/restore-drill.sh') | quote }}
+      /etc/systemd/system/lewo.service /etc/systemd/system/lewo-backup.service
+      /etc/systemd/system/lewo-backup.timer /etc/systemd/system/lewo-restore-drill.service
+      /etc/systemd/system/lewo-restore-drill.timer
+    executable: python3
+  register: lewo_v2_runtime
+  changed_when: false
+
+- name: Lewo | Decode the runtime snapshot
+  ansible.builtin.set_fact:
+    lewo_v2_snapshot: "{{ lewo_v2_runtime.stdout | from_json }}"

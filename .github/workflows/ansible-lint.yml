@@ -7,6 +7,9 @@ on:
       - main
     paths:
       - "ansible/**"
+      - "scripts/lewo-production-candidate.py"
+      - "scripts/lewo_release/**"
+      - ".github/workflows/lewo-production-release.yml"
       - "ansible.cfg"
       - "pyproject.toml"
       - "uv.lock"
@@ -20,6 +23,9 @@ on:
   pull_request:
     paths:
       - "ansible/**"
+      - "scripts/lewo-production-candidate.py"
+      - "scripts/lewo_release/**"
+      - ".github/workflows/lewo-production-release.yml"
       - "ansible.cfg"
       - "pyproject.toml"
       - "uv.lock"
@@ -113,6 +119,7 @@ jobs:
           uv run --locked ansible-playbook -i ansible/tests/inventory.yml ansible/tests/render-templates.yml
           uv run --locked python ansible/tests/test_playbook_composition.py
           uv run --locked python ansible/tests/test_site_components.py
+          uv run --locked python -m unittest discover -s ansible/tests -p "test_lewo*.py"
 
       - name: Assert immutable release and scan repository for obvious secrets
         shell: bash

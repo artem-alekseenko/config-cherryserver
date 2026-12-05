@@ -1,0 +1,29 @@
+---
+- name: Lewo | Verify and journal the complete full release
+  block:
+    - name: Lewo | Verify direct and public health and running identity
+      ansible.builtin.include_tasks: health.yml
+      vars:
+        lewo_probe_image: "{{ lewo_v2.image }}"
+        lewo_probe_config: "{{ lewo_v2.local_config_id }}"
+        lewo_probe_public: true
+
+    - name: Lewo | Capture the applied topology after monitoring and readiness
+      ansible.builtin.include_tasks: v2-snapshot.yml
+
+    - name: Lewo | Require a complete topology before journalling the release
+      ansible.builtin.assert:
+        that:
+          - lewo_v2_snapshot.topology is string
+          - lewo_v2_snapshot.dependencies_ok
+          - lewo_v2_snapshot.running == lewo_v2.image
+          - lewo_v2_snapshot.config_id == lewo_v2.local_config_id
+          - lewo_v2_snapshot.pin == lewo_v2.image
+
+    - name: Lewo | Save the completed full release for retry
+      ansible.builtin.include_tasks: v2-record.yml
+      vars:
+        lewo_v2_checkpoint: pending
+  rescue:
+    - name: Lewo | Apply the guarded rollback or maintenance policy
+      ansible.builtin.include_tasks: recover.yml

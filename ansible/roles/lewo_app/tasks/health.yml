@@ -1,0 +1,42 @@
+---
+- name: Lewo | Verify direct liveness and readiness with exact bodies
+  ansible.builtin.uri:
+    url: "http://{{ lewo_app_bind_host }}:{{ lewo_app_bind_port }}/{{ item }}"
+    status_code: 200
+    return_content: true
+    follow_redirects: none
+    timeout: 5
+  loop: [live, ready]
+  register: lewo_direct_health
+  retries: "{{ 30 if item == 'live' else 45 }}"
+  delay: 2
+  until:
+    - lewo_direct_health.status == 200
+    - "lewo_direct_health.json | default({}) == {'status': item}"
+
+- name: Lewo | Verify public response from the controller
+  ansible.builtin.include_tasks: public-health.yml
+  loop:
+    - {path: /, status: '', event: root_ok_at}
+    - {path: /live, status: live, event: live_ok_at}
+    - {path: /ready, status: ready, event: ready_ok_at}
+  loop_control:
+    loop_var: lewo_public_probe
+  when: lewo_probe_public | default(false) | bool
+
+- name: Lewo | Verify actual running container identity
+  ansible.builtin.script:
+    cmd: >-
+      release-state.py running {{ lewo_compose_project | quote }} {{ lewo_probe_image | quote }}
+      {{ lewo_probe_config | default('') | quote }}
+    executable: python3
+  changed_when: false
+  when: lewo_probe_image | default('') | length > 0
+
+- name: Lewo | Record the confirmed container identity
+  ansible.builtin.include_tasks: v2-event.yml
+  vars:
+    lewo_event_name: digest_verified_at
+  when:
+    - lewo_probe_record | default(true) | bool
+    - lewo_probe_public | default(false) | bool

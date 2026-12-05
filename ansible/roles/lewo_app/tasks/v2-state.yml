@@ -1,0 +1,76 @@
+---
+- name: Lewo | Check state-operation approval
+  ansible.builtin.import_tasks: v2-approval.yml
+
+- name: Lewo | Read current state
+  ansible.builtin.include_tasks: v2-snapshot.yml
+
+- name: Lewo | Export only the state used for route selection
+  ansible.builtin.copy:
+    content: "{{ lewo_v2_snapshot | to_json }}"
+    dest: "{{ lewo_v2.events }}/runtime.json"
+    mode: "0600"
+  delegate_to: localhost
+  become: false
+
+- name: Lewo | Verify and confirm the release on the running host
+  when: lewo_v2.state_action | default('inspect') == 'confirm'
+  block:
+    - name: Lewo | Require the completed switch and expected topology
+      ansible.builtin.assert:
+        that:
+          - lewo_v2_snapshot.container_id == lewo_v2.base.container_id
+          - lewo_v2_snapshot.running == lewo_v2.image
+          - lewo_v2_snapshot.config_id == lewo_v2.local_config_id
+          - lewo_v2_snapshot.pin == lewo_v2.image
+          - lewo_v2_snapshot.dependencies_ok
+          - lewo_v2_snapshot.topology is string
+          - lewo_v2_snapshot.topology == lewo_v2.base.topology
+          - lewo_v2_snapshot.pending == lewo_v2.base.pending
+          - lewo_v2_snapshot.confirmed == lewo_v2.base.confirmed
+
+    - name: Lewo | Recheck an existing switch before confirming it
+      when: not lewo_v2.health_verified | bool
+      block:
+        - name: Lewo | Check HTTP readiness and actual running image
+          ansible.builtin.include_tasks: health.yml
+          vars:
+            lewo_probe_image: "{{ lewo_v2.image }}"
+            lewo_probe_config: "{{ lewo_v2.local_config_id }}"
+            lewo_probe_public: true
+      rescue:
+        - name: Lewo | Recover an interrupted switch before ending the release
+          ansible.builtin.include_tasks: recover.yml
+          vars:
+            lewo_current_release:
+              stat:
+                exists: "{{ lewo_v2_snapshot.pending.previous_image is string }}"
+            lewo_migrations_backward_compatible: >-
+              {{ lewo_v2_snapshot.pending.route == 'app-only' or
+                 hostvars[inventory_hostname].lewo_migrations_backward_compatible | bool }}
+          when:
+            - lewo_v2_snapshot.pending is mapping
+            - lewo_v2_snapshot.pending.image == lewo_v2.image
+            - lewo_v2_snapshot.confirmed is not mapping or lewo_v2_snapshot.confirmed.image != lewo_v2.image
+
+        - name: Lewo | Reject an unhealthy running release
+          ansible.builtin.fail:
+            msg: The running candidate did not pass readiness and identity checks.
+
+    - name: Lewo | Promote reviewed release metadata
+      ansible.builtin.template:
+        src: release-metadata.json.j2
+        dest: "{{ lewo_release_metadata_file }}"
+        owner: root
+        group: root
+        mode: "0640"
+
+    - name: Lewo | Persist confirmed revision and topology before the Git push
+      ansible.builtin.include_tasks: v2-record.yml
+      vars:
+        lewo_v2_checkpoint: confirmed
+
+    - name: Lewo | Clear completed recovery journal
+      ansible.builtin.file:
+        path: "{{ lewo_app_root }}/release/pending-v2.json"
+        state: absent

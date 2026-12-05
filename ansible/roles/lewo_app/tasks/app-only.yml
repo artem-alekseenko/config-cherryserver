@@ -1,0 +1,70 @@
+---
+- name: Lewo | Check application-only approval
+  ansible.builtin.import_tasks: v2-approval.yml
+
+- name: Lewo | Record app-only preflight start
+  ansible.builtin.include_tasks: v2-event.yml
+  vars:
+    lewo_event_name: preflight_started_at
+
+- name: Lewo | Check the selected live baseline
+  ansible.builtin.include_tasks: v2-base.yml
+
+- name: Lewo | Require the verified base and successful dependencies
+  ansible.builtin.assert:
+    that:
+      - lewo_v2_snapshot.dependencies_ok
+      - lewo_v2_snapshot.running == lewo_v2_snapshot.pin
+      - lewo_v2_snapshot.metadata.image == lewo_v2_snapshot.running
+      - lewo_v2_snapshot.confirmed.image == lewo_v2_snapshot.running
+      - lewo_v2_snapshot.confirmed.host_topology == lewo_v2_snapshot.topology
+
+- name: Lewo | Record app-only preflight completion
+  ansible.builtin.include_tasks: v2-event.yml
+  vars:
+    lewo_event_name: preflight_completed_at
+
+- name: Lewo | Verify and pull the candidate
+  ansible.builtin.include_tasks: v2-pull.yml
+
+- name: Lewo | Protect application data before switching images
+  ansible.builtin.include_tasks: backup.yml
+
+- name: Lewo | Read the selected base again after backup
+  ansible.builtin.include_tasks: v2-base.yml
+
+- name: Lewo | Preserve the verified previous release
+  ansible.builtin.copy:
+    src: "{{ lewo_release_metadata_file }}"
+    dest: "{{ lewo_previous_release_metadata_file }}"
+    remote_src: true
+    owner: root
+    group: root
+    mode: "0640"
+
+- name: Lewo | Check Lewo main before changing the active pin
+  ansible.builtin.include_tasks: v2-tip.yml
+
+- name: Lewo | Journal an interruptible application switch
+  ansible.builtin.include_tasks: v2-record.yml
+  vars:
+    lewo_v2_checkpoint: pending
+
+- name: Lewo | Switch only app and verify it
+  block:
+    - name: Lewo | Switch the pinned application service
+      ansible.builtin.include_tasks: app-switch.yml
+
+    - name: Lewo | Verify direct and public health and the running image
+      ansible.builtin.include_tasks: health.yml
+      vars:
+        lewo_probe_image: "{{ lewo_v2.image }}"
+        lewo_probe_config: "{{ lewo_v2.local_config_id }}"
+        lewo_probe_public: true
+
+  rescue:
+    - name: Lewo | Restore the verified compatible previous application
+      ansible.builtin.include_tasks: recover.yml
+      vars:
+        lewo_current_release: {stat: {exists: true}}
+        lewo_migrations_backward_compatible: true

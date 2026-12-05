@@ -1,0 +1,142 @@
+---
+- name: Lewo | Read previous release for compatible automatic rollback
+  ansible.builtin.slurp:
+    src: "{{ lewo_previous_release_metadata_file }}"
+  register: lewo_failed_release_previous
+  when:
+    - lewo_current_release.stat.exists
+    - lewo_migrations_backward_compatible | bool
+
+- name: Lewo | Resolve compatible previous immutable image
+  ansible.builtin.set_fact:
+    lewo_failed_release_previous_image: >-
+      {{ (lewo_failed_release_previous.content | b64decode | from_json).image }}
+  when:
+    - lewo_current_release.stat.exists
+    - lewo_migrations_backward_compatible | bool
+
+- name: Lewo | Validate compatible previous immutable image
+  ansible.builtin.assert:
+    that:
+      - lewo_failed_release_previous_image is match('^[a-z0-9][a-z0-9._:/-]+@sha256:[0-9a-f]{64}$')
+    fail_msg: Previous release metadata does not contain an immutable image.
+  when:
+    - lewo_current_release.stat.exists
+    - lewo_migrations_backward_compatible | bool
+
+- name: Lewo | Restore compatible previous image in runtime environment
+  ansible.builtin.lineinfile:
+    path: "{{ lewo_env_file }}"
+    regexp: '^LEWO_APP_IMAGE='
+    line: "LEWO_APP_IMAGE={{ lewo_failed_release_previous_image }}"
+    mode: "0600"
+  no_log: true
+  when:
+    - lewo_current_release.stat.exists
+    - lewo_migrations_backward_compatible | bool
+
+- name: Lewo | Recreate only the compatible previous application
+  ansible.builtin.command:
+    argv:
+      - docker
+      - compose
+      - --env-file
+      - "{{ lewo_env_file }}"
+      - --file
+      - "{{ lewo_compose_file }}"
+      - up
+      - --detach
+      - --no-deps
+      - app
+  changed_when: true
+  no_log: true
+  when:
+    - lewo_current_release.stat.exists
+    - lewo_migrations_backward_compatible | bool
+
+- name: Lewo | Verify restored image and readiness
+  ansible.builtin.include_tasks: health.yml
+  vars:
+    lewo_probe_image: "{{ lewo_failed_release_previous_image }}"
+    lewo_probe_config: ""
+    lewo_probe_public: "{{ lewo_v2 is defined }}"
+    lewo_probe_record: false
+  when: lewo_current_release.stat.exists and lewo_migrations_backward_compatible | bool
+
+- name: Lewo | Record compatible automatic rollback
+  ansible.builtin.copy:
+    content: >-
+      {"schema_version":"lewo-rollback/1","status":"success",
+      "reason":"candidate-health-failed",
+      "image":"{{ lewo_failed_release_previous_image }}"}
+    dest: "{{ lewo_app_root }}/release/rollback-result.json"
+    owner: "{{ lewo_app_owner }}"
+    group: "{{ lewo_app_group }}"
+    mode: "0640"
+  when:
+    - lewo_current_release.stat.exists
+    - lewo_migrations_backward_compatible | bool
+
+- name: Lewo | Render maintenance write-pause for incompatible failure
+  ansible.builtin.template:
+    src: nginx-maintenance.conf.j2
+    dest: "{{ lewo_nginx_site_file }}.maintenance"
+    owner: root
+    group: root
+    mode: "0644"
+  when:
+    - not lewo_current_release.stat.exists or not lewo_migrations_backward_compatible | bool
+    - lewo_tls_enabled | bool
+
+- name: Lewo | Publish maintenance write-pause without deleting volumes
+  ansible.builtin.copy:
+    src: "{{ lewo_nginx_site_file }}.maintenance"
+    dest: "{{ lewo_nginx_site_file }}"
+    remote_src: true
+    owner: root
+    group: root
+    mode: "0644"
+  when:
+    - not lewo_current_release.stat.exists or not lewo_migrations_backward_compatible | bool
+    - lewo_tls_enabled | bool
+
+- name: Lewo | Validate maintenance nginx configuration
+  ansible.builtin.command:
+    argv: [nginx, -t]
+  changed_when: false
+  when:
+    - not lewo_current_release.stat.exists or not lewo_migrations_backward_compatible | bool
+    - lewo_tls_enabled | bool
+
+- name: Lewo | Reload maintenance write-pause
+  ansible.builtin.service:
+    name: nginx
+    state: reloaded
+  when:
+    - not lewo_current_release.stat.exists or not lewo_migrations_backward_compatible | bool
+    - lewo_tls_enabled | bool
+
+- name: Lewo | Clear pending v2 checkpoint after verified rollback
+  ansible.builtin.file:
+    path: "{{ lewo_app_root }}/release/pending-v2.json"
+    state: absent
+  when:
+    - lewo_v2 is defined
+    - lewo_current_release.stat.exists
+    - lewo_migrations_backward_compatible | bool
+
+- name: Lewo | Report verified rollback to the receiver
+  ansible.builtin.include_tasks: v2-event.yml
+  vars:
+    lewo_event_name: rollback
+  when:
+    - lewo_v2 is defined
+    - lewo_current_release.stat.exists
+    - lewo_migrations_backward_compatible | bool
+
+- name: Lewo | Stop failed release after recovery action
+  ansible.builtin.fail:
+    msg: >-
+      Candidate health failed. A compatible previous digest was restored
+      when permitted; otherwise maintenance/write-pause was entered. No
+      production volume was deleted. Review logs and rollback metadata.

@@ -1,0 +1,23 @@
+---
+- name: Lewo | Recheck main, the current attempt, the scan and Actions variables
+  ansible.builtin.command:
+    argv:
+      - "{{ ansible_playbook_python }}"
+      - "{{ playbook_dir }}/../../scripts/lewo_release/release.py"
+      - gate
+      - "{{ lewo_v2.events }}/candidate.json"
+  register: lewo_v2_tip
+  changed_when: false
+  failed_when: lewo_v2_tip.rc not in [0, 42]
+  delegate_to: localhost
+  become: false
+
+- name: Lewo | Record a superseded target before activation
+  ansible.builtin.include_tasks: v2-event.yml
+  vars:
+    lewo_event_name: superseded
+  when: lewo_v2_tip.rc == 42
+
+- name: Lewo | Stop before activating a superseded target
+  ansible.builtin.meta: end_play
+  when: lewo_v2_tip.rc == 42

@@ -9,24 +9,125 @@ production workflow. Manual releases and rollbacks use the approval flags below.
 
 ## Automatic release from Lewo main
 
-[Lewo CI](https://github.com/artem-alekseenko/lewo/actions/workflows/ci.yml)
-builds, scans, and publishes the candidate. Its **Deploy lewo.app** job starts
-[the infrastructure workflow](../.github/workflows/lewo-production-release.yml)
-and waits for the result. That workflow checks the current Lewo `main` tip,
-downloads the evidence from the successful publication job, and verifies the
-SBOM checksum. It serializes releases with Ansible apply, runs the existing
-playbook with check mode before apply, and verifies the running digest and
-public HTTP responses. It then records the deployed pin in this repository.
+Lewo CI prepares and scans the image, dispatches the infrastructure workflow at
+`ref: main`, and waits for its first attempt. Both receiver protocols use the
+`production` environment and the same `config-cherryserver-ansible-apply` concurrency
+group as Ansible apply. The v1 request has string inputs `revision` and
+`source_run`; it may also set `protocol_version: "1"`.
+[Lewo CI](https://github.com/artem-alekseenko/lewo/actions/workflows/ci.yml) ·
+[Receiver workflow](../.github/workflows/lewo-production-release.yml)
 
-Both repositories use `LEWO_RELEASE_APP_CLIENT_ID` and
-`LEWO_RELEASE_APP_PRIVATE_KEY` for the private GitHub App installed on `lewo`
-and `config-cherryserver`. The Lewo job requests Actions write access only to
-`config-cherryserver`. The infrastructure job requests read access only to
-Lewo CI and its refs. SSH and Vault secrets are in this repository's production
-environment.
+V2 requires four string inputs. This example uses placeholder IDs.
 
-To pause automatic releases, disable the **Deploy lewo.app** workflow in this
-repository. Use the manual release procedure below for fallback.
+```json
+{"ref":"main","inputs":{"protocol_version":"2","revision":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","source_run":"12345","source_attempt":"3"}}
+```
+
+The receiver obtains the digest, build SHA and PR provenance from
+`production-candidate-<source_attempt>`. It verifies the specified workflow
+attempt and its upload, archive and SBOM checksums, scan age, Git tree and policy,
+and the current production build inputs. It rechecks main and the candidate
+before activation. The controller's schema and result parser and the shared
+fixtures were taken from the pinned producer revision.
+[Lewo contract at a6473a5453fe77439e2e929b9183011eed66911a](https://github.com/artem-alekseenko/lewo/tree/a6473a5453fe77439e2e929b9183011eed66911a/specs/013-prebuilt-production-release)
+
+### Before enabling v2
+
+1. Merge the compatible receiver and complete an end-to-end rehearsal with
+   independent data. The receiver requests read-only Actions, Contents, Pull
+   requests, and Variables permissions on `lewo`. The legacy reader requests
+   only Actions and Contents. The sender requests Actions write on
+   `config-cherryserver`. Both repositories use `LEWO_RELEASE_APP_CLIENT_ID` and
+   `LEWO_RELEASE_APP_PRIVATE_KEY` for `artem-lewo-production-release`.
+2. In the App settings confirm Repository permissions for Variables and Pull
+   requests are at least **Read**, then accept any pending permission update
+   for the installation that includes `lewo`. Check that its installation
+   token can read the named variables and associated PR metadata. The REST API
+   supports installation tokens for these operations.
+   [Actions variables API](https://docs.github.com/en/rest/actions/variables) ·
+   [GitHub App permissions](https://docs.github.com/en/rest/authentication/permissions-required-for-github-apps)
+3. On Lewo set repository Actions variables `LEWO_PROD_FIREBASE_API_KEY`,
+   `LEWO_PROD_FIREBASE_APP_ID`, `LEWO_PROD_BUILDX_VERSION`, and
+   `LEWO_PROD_BUILDKIT_VERSION`. Record the Buildx and BuildKit outputs
+   from the actual production candidate builder. Firebase project and auth
+   domain are `lewo-prod` and `lewo-prod.firebaseapp.com`, and document origin
+   context is empty. Check the authenticated host can inspect and pull
+   `ghcr.io/artem-alekseenko/lewo` by digest. The playbook runs Docker as root on
+   `cherryserver_01` and uses the existing `vault_lewo_registry_username` /
+   `vault_lewo_registry_password` GHCR account, or the existing root Docker
+   credential store if those variables are absent. The account needs package
+   read access. The GitHub App's Actions access does not grant package access.
+4. After integrating Lewo's feature branch into main and checking both sides,
+   the owner switches Lewo `LEWO_PRODUCTION_RELEASE_PROTOCOL` from empty or
+   `v1` to `v2`. Leave the first full release and protocol switch to the
+   separately approved rollout. Reverting the variable to `v1` applies to
+   future pushes. Use the manual release procedure for a v1 release of an
+   existing revision. Disable the receiver workflow if all automatic releases
+   need to pause.
+
+### Normal release, recovery and retry
+
+For a same-repository PR, run the candidate readiness workflow for its current
+head. Merge while its verified 24-hour candidate matches the resulting main
+tree. Lewo CI selects and sends that attempt. For a direct push without a
+candidate, Lewo reports `missing-candidate` before dispatch.
+
+To recover the exact current main, run **Prepare production candidate** at
+`main` without PR inputs. After it succeeds, run Lewo CI at `main` with the
+exact main SHA, candidate run ID and candidate attempt.
+
+```sh
+gh workflow run production-candidate.yml --repo artem-alekseenko/lewo --ref main
+gh workflow run ci.yml --repo artem-alekseenko/lewo --ref main   -f revision="$revision" -f source_run="$candidate_run" -f source_attempt="$candidate_attempt"
+```
+
+Use the same Lewo CI command for an exact-main candidate when retrying a failed
+promotion. For a PR candidate, rerun the sender's main-push promotion where it
+can still resolve that PR and current attempt, or prepare an exact-main recovery
+candidate and use the command above. A new promotion creates a new receiver run
+ID. A GitHub rerun of the v2 receiver is rejected and leaves first-attempt
+evidence available. Prepare a fresh candidate if the scan expired or the build
+configuration changed.
+
+### Routes, recovery and timing
+
+The first v2 release, configuration drift, and cumulative changes outside the
+reviewed web and HTTP application paths take the full playbook. The full path
+retains check mode, the Compose migration and bootstrap dependency graph,
+nginx and monitoring. The short path requires the running image, completed
+one-shots, healthy PostgreSQL, a matching recorded topology, and unchanged
+external inputs. It verifies the image, takes an encrypted backup, updates
+`LEWO_APP_IMAGE`, and recreates only `app`. Both paths confirm direct and
+public health and running image identity. An already running candidate still
+needs verification. A matching host checkpoint lets a retry finish the
+inventory write without a second switch.
+
+For a failed run, start with the receiver summary and the immutable
+`production-release-result-1/release-result.json`. Check the route reason,
+the candidate attempt and scan window, then host release and backup reports
+under `/srv/apps/lewo/release` and `/srv/apps/lewo/backup/reports`. Compare
+`current.json`, `previous.json`, `confirmed-v2.json`, any `pending-v2.json`,
+and the running container ID and image. A verified compatible rollback emits
+`rollback` and the release still fails. For a potentially incompatible
+migration, check the write-pause and follow the database recovery decision in
+the [rollback runbook](lewo-rollback.md).
+
+After a confirmed release the Lewo owner maintains
+`LEWO_CONFIRMED_PRODUCTION` as JSON with `revision` and
+`public_input_sha256` from the actual confirmed server release. After rollback
+the owner revalidates and restores the pair for the running revision or clears
+the variable if the pair or server state is uncertain. The receiver does not need
+write access to Lewo.
+
+The first-attempt result records actual UTC stage times and preserves the job's
+success or failure. GitHub concurrency occurs before the runner, so the lock
+timestamps are null. Lewo reports the server queue and the duration from the
+main ref update to the later of public readiness and digest verification. If
+repository activity is unavailable, Lewo labels its workflow creation time as
+an approximation. Review every ordinary app-only result over 300 seconds,
+including successful releases. The budget does not interrupt operations. After
+rollout capture the first three ordinary production releases, including web and
+backend, and retain their timing output and any budget overruns.
 
 ## Manual release safety sequence
 

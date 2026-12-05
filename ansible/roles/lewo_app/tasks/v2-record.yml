@@ -1,0 +1,8 @@
+---
+- name: Lewo | Write the release checkpoint atomically
+  ansible.builtin.copy:
+    content: "{{ lewo_v2.record | combine({'host_topology': lewo_v2_snapshot.topology}) | to_nice_json }}\n"
+    dest: "{{ lewo_app_root }}/release/{{ lewo_v2_checkpoint }}-v2.json"
+    owner: root
+    group: root
+    mode: "0640"
