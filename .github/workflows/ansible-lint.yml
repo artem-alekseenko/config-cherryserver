@@ -7,7 +7,6 @@ on:
       - main
     paths:
       - "ansible/**"
-      - "scripts/lewo-production-candidate.py"
       - "scripts/lewo_release/**"
       - ".github/workflows/lewo-production-release.yml"
       - "ansible.cfg"
@@ -23,7 +22,6 @@ on:
   pull_request:
     paths:
       - "ansible/**"
-      - "scripts/lewo-production-candidate.py"
       - "scripts/lewo_release/**"
       - ".github/workflows/lewo-production-release.yml"
       - "ansible.cfg"

@@ -202,24 +202,23 @@ class ManifestTests(unittest.TestCase):
 
 class ReleaseTests(unittest.TestCase):
     def test_dispatch_and_workflow_wiring(self):
+        for invalid in ("", "1", "v2"):
+            with self.subTest(protocol=invalid), self.assertRaises(ValueError):
+                release.dispatch(invalid, REVISION, "123", "3")
         with self.assertRaises(ValueError):
             release.dispatch("2", REVISION, "123", "")
-        with self.assertRaises(ValueError):
-            release.dispatch("", REVISION, "123", "3")
-        with self.assertRaises(ValueError):
-            release.dispatch("v2", REVISION, "123", "3")
-        self.assertEqual(release.dispatch("", REVISION, "123", ""), (REVISION, 123, None))
         self.assertEqual(release.dispatch("2", REVISION, "123", "3"), (REVISION, 123, 3))
         workflow = yaml.load((ROOT / ".github/workflows/lewo-production-release.yml").read_text(), Loader=yaml.BaseLoader)
         inputs = workflow["on"]["workflow_dispatch"]["inputs"]
         self.assertEqual(set(inputs), {"protocol_version", "revision", "source_run", "source_attempt"})
-        self.assertTrue(all(spec["type"] == "string" for spec in inputs.values()))
+        self.assertTrue(all(item["type"] == "string" for item in inputs.values()))
+        self.assertTrue(all(item["required"] == "true" for item in inputs.values()))
         self.assertEqual(workflow["concurrency"]["group"], "config-cherryserver-ansible-apply")
         job = workflow["jobs"]["release"]
         self.assertEqual(job["environment"], "production")
         self.assertIn("refs/heads/main", job["if"])
         steps = {step.get("name"): step for step in job["steps"]}
-        self.assertEqual(steps["Verify and pin the legacy production candidate"]["if"], "inputs.protocol_version != '2'")
+        self.assertNotIn("Verify and pin the legacy production candidate", steps)
         self.assertEqual(steps["Upload the immutable release result"]["with"]["name"], "production-release-result-1")
         self.assertIn("github.run_attempt == 1", steps["Upload the immutable release result"]["if"])
         for step in steps.values():
@@ -288,28 +287,19 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(release.choose_route(Path("."), updated | {"dependencies_ok": False}, new)[::2], ("full", False))
         self.assertEqual(release.choose_route(Path("."), live | {"confirmed": None}, new)[::2], ("full", False))
 
-    def test_pin_normalization_and_v1_v2_v1(self):
+    def test_inventory_parser_accepts_records_from_before_v2(self):
         original = (ROOT / release.INVENTORY).read_text()
-        first = release.legacy.release_record(original)
-        run = str(BINDING["source_run"])
-        with TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            inventory = root / release.INVENTORY
-            inventory.parent.mkdir(parents=True)
-            inventory.write_text(original)
-            v2 = f"# LEWO revision: {REVISION}\n# CI run: {release.legacy.RUN_PREFIX}{run}\n"
-            sbom = root / "sbom.json"
-            sbom.write_bytes(SBOM)
-            pins = f"lewo_app_image: {IMAGE}\nlewo_image_scan_status: passed\nlewo_sbom_sha256: {MANIFEST.sbom_sha256}"
-            legacy_input = root / "evidence.yml"
-            legacy_input.write_text(v2 + pins)
-            note = (f"# LEWO v2: attempt=2 build={MANIFEST.build_sha} "
-                    f"previous=none public_input_sha256={MANIFEST.public_input_sha256}\n")
-            self.assertEqual(release.legacy.pin_candidate(REVISION, run, legacy_input, sbom, inventory), IMAGE)
-            inventory.write_text(inventory.read_text().replace(v2 + pins, v2 + note + pins))
-            self.assertEqual(release.legacy.release_record(inventory.read_text()), v2 + note + pins)
-            self.assertEqual(release.legacy.pin_candidate(REVISION, run, legacy_input, sbom, inventory), IMAGE)
-            self.assertEqual(inventory.read_text(), original.replace(first, v2 + pins))
+        current = release.release_record(original)
+        pins = f"lewo_app_image: {IMAGE}\nlewo_image_scan_status: passed\nlewo_sbom_sha256: {MANIFEST.sbom_sha256}"
+        ci_header = f"# LEWO revision: {REVISION}\n# CI run: {release.RUN_PREFIX}{BINDING['source_run']}\n"
+        note = (f"# LEWO v2: attempt=2 build={MANIFEST.build_sha} "
+                f"previous=none public_input_sha256={MANIFEST.public_input_sha256}\n")
+        for header in (f"# Scanned lewo-prod build of Lewo commit {REVISION}.\n", ci_header, ci_header + note):
+            with self.subTest(header=header):
+                record = header + pins
+                self.assertEqual(release.release_record(original.replace(current, record, 1)), record)
+        with self.assertRaises(ValueError):
+            release.release_record(original + "\n" + current)
 
     def test_inventory_retries_a_real_push_conflict_without_losing_other_changes(self):
         original = (ROOT / release.INVENTORY).read_text()
@@ -357,9 +347,9 @@ class ReleaseTests(unittest.TestCase):
 
             with patch.object(release, "ROOT", local), patch.object(release, "git", side_effect=conflict), \
                     patch.object(release, "main_tip", return_value=REVISION), patch.object(receiver, "state", return_value=live) as state:
-                receiver.inventory(record, release.legacy.release_record(original))
+                receiver.inventory(record, release.release_record(original))
                 state.assert_called_once()
-                receiver.inventory(record, release.legacy.release_record(original))
+                receiver.inventory(record, release.release_record(original))
             self.assertEqual(len(pushes), 2)
             self.assertEqual(actual_git(origin, "show", "main:README.md"), b"Concurrent edit\n")
             self.assertIn(IMAGE.encode(), actual_git(origin, "show", f"main:{release.INVENTORY}"))
