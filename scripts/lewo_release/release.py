@@ -4,8 +4,6 @@ import argparse
 from dataclasses import asdict
 from datetime import datetime, timezone
 import hashlib
-from importlib.machinery import SourceFileLoader
-from importlib.util import module_from_spec, spec_from_loader
 import json
 import os
 from pathlib import Path
@@ -16,18 +14,23 @@ from zipfile import BadZipFile
 
 from candidate_manifest import CandidateManifest, _positive_id
 from evidence import (
-    OID, Superseded, _oid, git, main_tip, require_current_candidate, require_tip, verify_candidate,
+    OID, REPOSITORY, Superseded, _oid, git, main_tip, require_current_candidate, require_tip, verify_candidate,
 )
-
-# The legacy script name is kept for the existing workflow and manual callers.
-legacy_spec = spec_from_loader("candidate_v1", SourceFileLoader(
-    "candidate_v1", str(Path(__file__).resolve().parents[1] / "lewo-production-candidate.py"),
-))
-legacy = module_from_spec(legacy_spec)
-legacy_spec.loader.exec_module(legacy)
 
 ROOT = Path(__file__).resolve().parents[2]
 INVENTORY = "ansible/inventory/production/group_vars/web/lewo.yml"
+RUN_PREFIX = f"https://github.com/{REPOSITORY}/actions/runs/"
+DIGEST_HEX = r"[0-9a-f]{64}"
+# Old inventory records can be restored during a manual rollback.
+INVENTORY_RELEASE = re.compile(
+    rf"^(?:# Scanned lewo-prod build of Lewo commit {OID}\.\n"
+    rf"|# LEWO revision: {OID}\n# CI run: {re.escape(RUN_PREFIX)}[1-9][0-9]*\n)"
+    rf"(?:# LEWO v2: attempt=[1-9][0-9]* build={OID} previous=(?:none|sha256:{DIGEST_HEX}) "
+    rf"public_input_sha256={DIGEST_HEX}\n)?"
+    rf"lewo_app_image: ghcr\.io/{re.escape(REPOSITORY)}@sha256:{DIGEST_HEX}\nlewo_image_scan_status: passed\n"
+    rf"lewo_sbom_sha256: {DIGEST_HEX}$",
+    re.MULTILINE,
+)
 SUCCESS = {"deployed", "unchanged", "superseded"}
 TIMES = (
     "runner_started_at", "lock_requested_at", "lock_acquired_at",
@@ -49,6 +52,13 @@ TOPOLOGY_PATHS = (
 ERRORS = (ValueError, KeyError, TypeError, OSError, subprocess.SubprocessError, BadZipFile)
 
 
+def release_record(contents):
+    matches = list(INVENTORY_RELEASE.finditer(contents))
+    if len(matches) != 1:
+        raise ValueError("Expected one existing Lewo release record in inventory")
+    return matches[0].group()
+
+
 def utc_now():
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -62,13 +72,10 @@ def positive_input(text, name):
 
 
 def dispatch(version, revision, source_run, source_attempt):
+    if version != "2":
+        raise ValueError("Release protocol must be 2")
     _oid(revision, "dispatch revision")
-    run = positive_input(source_run, "source_run")
-    if version == "2":
-        return revision, run, positive_input(source_attempt, "source_attempt")
-    if version not in ("", "1") or source_attempt:
-        raise ValueError("Unknown protocol version or contradictory source_attempt")
-    return revision, run, None
+    return revision, positive_input(source_run, "source_run"), positive_input(source_attempt, "source_attempt")
 
 
 def write(path, value):
@@ -109,7 +116,7 @@ def config_version(repo, ref="HEAD"):
             continue
         if path == INVENTORY:
             file = git(repo, "show", f"{ref}:{path}").decode()
-            entry = file.replace(legacy.release_record(file), "", 1).encode()
+            entry = file.replace(release_record(file), "", 1).encode()
         digest.update(len(entry).to_bytes(8, "big") + entry)
     return digest.hexdigest()
 
@@ -202,7 +209,7 @@ class Release:
     def inventory(self, record, original):
         replacement = "\n".join([
             f"# LEWO revision: {record['revision']}",
-            f"# CI run: {legacy.RUN_PREFIX}{record['source_run']}",
+            f"# CI run: {RUN_PREFIX}{record['source_run']}",
             f"# LEWO v2: attempt={record['source_attempt']} build={record['build_sha']} "
             f"previous={(record['previous_image'] or 'none').split('@')[-1]} public_input_sha256={record['public_input_sha256']}",
             f"lewo_app_image: {record['image']}",
@@ -213,7 +220,7 @@ class Release:
             git(ROOT, "fetch", "--no-tags", "origin", "refs/heads/main")
             head = git(ROOT, "rev-parse", "FETCH_HEAD").decode().strip()
             contents = git(ROOT, "show", f"{head}:{INVENTORY}").decode()
-            current = legacy.release_record(contents)
+            current = release_record(contents)
             if current == replacement:
                 return
             if current != original:
@@ -251,7 +258,7 @@ class Release:
 
     def run(self):
         require_current_candidate(self.candidate["revision"], self.manifest)
-        original = legacy.release_record((ROOT / INVENTORY).read_text())
+        original = release_record((ROOT / INVENTORY).read_text())
         state = self.state()
         route, reason, reuse = choose_route(self.events / "lewo.git", state, self.candidate)
         write(self.events / "decision.json", {"route": route, "reason": reason})
@@ -303,20 +310,17 @@ def main(mode, events):
 
     settings = os.environ
     if mode == "validate":
-        version = settings["LEWO_PROTOCOL_VERSION"]
-        if version == "2":
-            if settings["GITHUB_RUN_ATTEMPT"] != "1":
-                raise ValueError("Repeat promotion from Lewo to create a new receiver run")
-            events.mkdir(mode=0o700, parents=True, exist_ok=True)
-            if not (events / "runner_started_at").is_file():
-                mark(events, "runner_started_at")
-        revision, run_id, attempt = dispatch(version, settings["LEWO_REVISION"],
+        if settings["GITHUB_RUN_ATTEMPT"] != "1":
+            raise ValueError("Repeat promotion from Lewo to create a new receiver run")
+        revision, run_id, attempt = dispatch(settings["LEWO_PROTOCOL_VERSION"], settings["LEWO_REVISION"],
                                              settings["LEWO_SOURCE_RUN"], settings["LEWO_SOURCE_ATTEMPT"])
-        if version == "2":
-            write(events / "binding.json", {
-                "revision": revision, "source_run": run_id, "source_attempt": attempt,
-                "run_id": positive_input(settings["GITHUB_RUN_ID"], "run_id"), "run_attempt": 1,
-            })
+        events.mkdir(mode=0o700, parents=True, exist_ok=True)
+        if not (events / "runner_started_at").is_file():
+            mark(events, "runner_started_at")
+        write(events / "binding.json", {
+            "revision": revision, "source_run": run_id, "source_attempt": attempt,
+            "run_id": positive_input(settings["GITHUB_RUN_ID"], "run_id"), "run_attempt": 1,
+        })
         return 0
     if mode == "verify":
         binding = read(events / "binding.json")

@@ -11,16 +11,14 @@ workflow. Manual releases and rollbacks use the approval flags below.
 
 In v2, **Prepare production candidate** builds and scans the image. Lewo CI
 verifies the published candidate against the destination revision, dispatches the
-infrastructure workflow at `ref: main`, and waits for its first attempt. In v1,
-Lewo CI builds and scans the image before dispatch. The v1 request has string
-inputs `revision` and `source_run` and can set `protocol_version: "1"`.
+infrastructure workflow at `ref: main`, and waits for its first attempt.
 
-Both receiver protocols use the `production` environment and the same
+The receiver uses the `production` environment and the same
 `config-cherryserver-ansible-apply` concurrency group as Ansible apply.
 [Lewo CI](https://github.com/artem-alekseenko/lewo/actions/workflows/ci.yml) ·
 [Receiver workflow](../.github/workflows/lewo-production-release.yml)
 
-V2 requires four string inputs. This example uses placeholder IDs.
+The receiver requires four string inputs with `protocol_version` set to `2`. This example uses placeholder IDs.
 
 ```json
 {"ref":"main","inputs":{"protocol_version":"2","revision":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","source_run":"12345","source_attempt":"3"}}
@@ -34,12 +32,11 @@ before activation. The controller's schema and result parser and the shared
 fixtures were taken from the pinned producer revision.
 [Lewo contract at a6473a5453fe77439e2e929b9183011eed66911a](https://github.com/artem-alekseenko/lewo/tree/a6473a5453fe77439e2e929b9183011eed66911a/specs/013-prebuilt-production-release)
 
-### Before enabling v2
+### Credentials and build inputs
 
 1. Merge the compatible receiver and complete an end-to-end rehearsal with
    independent data. The receiver requests read-only Actions, Contents, Pull
-   requests, and Variables permissions on `lewo`. The legacy reader requests
-   only Actions and Contents. The sender requests Actions write on
+   requests, and Variables permissions on `lewo`. The sender requests Actions write on
    `config-cherryserver`. Both repositories use `LEWO_RELEASE_APP_CLIENT_ID` and
    `LEWO_RELEASE_APP_PRIVATE_KEY` for `artem-lewo-production-release`.
 2. In the App settings confirm Repository permissions for Variables and Pull
@@ -60,14 +57,6 @@ fixtures were taken from the pinned producer revision.
    `vault_lewo_registry_password` GHCR account, or the existing root Docker
    credential store if those variables are absent. The account needs package
    read access. The GitHub App's Actions access does not grant package access.
-4. After integrating Lewo's feature branch into main and checking both sides,
-   the owner switches Lewo `LEWO_PRODUCTION_RELEASE_PROTOCOL` from empty or
-   `v1` to `v2`. Leave the first full release and protocol switch to the
-   separately approved rollout. Reverting the variable to `v1` applies to
-   future pushes. Use the manual release procedure for a v1 release of an
-   existing revision. Disable the receiver workflow if all automatic releases
-   need to pause.
-
 ### Normal release, recovery and retry
 
 For a same-repository PR, run the candidate readiness workflow for its current
