@@ -105,6 +105,12 @@ public health and running image identity. An already running candidate still
 needs verification. A matching host checkpoint lets a retry finish the
 inventory write without a second switch.
 
+If Lewo CI printed a **Production release** link and then received HTTP 404
+while polling, check the first attempt of that receiver run. Use its
+`production-release-result-1/release-result.json` to confirm the outcome before
+requesting a new release.
+[Lewo receiver status procedure](https://github.com/artem-alekseenko/lewo/blob/main/deploy/ansible/production-image-release.md#проверка-результата-приёмника)
+
 For a failed run, start with the receiver summary and the immutable
 `production-release-result-1/release-result.json`. Check the route reason,
 the candidate attempt and scan window, then host release and backup reports
