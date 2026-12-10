@@ -25,12 +25,12 @@ lewo_trusted_proxy_peer: 172.20.0.1
 lewo_replica_count: 1
 lewo_database_max_connections: 25
 
-# LEWO revision: cc62b6392007bcd5464a95efb6d42bc87199698a
-# CI run: https://github.com/artem-alekseenko/lewo/actions/runs/47537643078
-# LEWO v2: attempt=1 build=797af1de0d23cd4f308c7188c60de7de220c81e2 previous=sha256:7e771b9f807e623ab90ddd97b3d5ff3fb7525a8318a01852969c8f35732f23d7 public_input_sha256=3e08be559aa7948a154657aadb9c8f7b46c4388661c1b1cfd41974ccba48b0ae
-lewo_app_image: ghcr.io/artem-alekseenko/lewo@sha256:450800a0b76f29a233bb972e048931baddaf66b50559d6e6ddb42b76e2723bd6
+# LEWO revision: eb7b61249b8a8e6c997ef4d9db045da0b7ab8b74
+# CI run: https://github.com/artem-alekseenko/lewo/actions/runs/48542035734
+# LEWO v2: attempt=1 build=eb7b61249b8a8e6c997ef4d9db045da0b7ab8b74 previous=sha256:450800a0b76f29a233bb972e048931baddaf66b50559d6e6ddb42b76e2723bd6 public_input_sha256=4e66cc710869c7565d7f1ebe52df19f15a63ce114d921d85b81898b9aa92f618
+lewo_app_image: ghcr.io/artem-alekseenko/lewo@sha256:ab27cca5d6c118e08e9aeb751076e430b9e54f6a4839f8774484ccaef26da300
 lewo_image_scan_status: passed
-lewo_sbom_sha256: 02ff5b7a174876c452251434065e6bf5c5b993a242a12546e008e9393926eac8
+lewo_sbom_sha256: b25cbaff9f36352fde1a72ab4e1cd317066b0cac69fc5fa1122e59ed84b58087
 lewo_registry_server: ghcr.io
 lewo_catalogue_version: 1
 lewo_catalogue_digest: 600bd8935c75057b72be7cc41d62a959018cf3a2a1f9d0f42e0d350cc7fc9d08
