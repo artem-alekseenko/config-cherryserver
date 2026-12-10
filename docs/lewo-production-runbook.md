@@ -4,16 +4,19 @@ Status: deployed since 2026-11-29. Committed inventory keeps
 `lewo_deployment_enabled: true` and `lewo_release_approved: false`. With these
 values `site.yml` and `lewo.yml` manage the Lewo certificates and monitoring,
 do not publish the certbot standalone `lewo.app` site, and leave the running
-application untouched. Successful pushes to Lewo `main` use the dedicated
-production workflow. Manual releases and rollbacks use the approval flags below.
+application untouched. Deployments from Lewo `main` use the dedicated production
+workflow. Manual releases and rollbacks use the approval flags below.
 
 ## Automatic release from Lewo main
 
-Lewo CI prepares and scans the image, dispatches the infrastructure workflow at
-`ref: main`, and waits for its first attempt. Both receiver protocols use the
-`production` environment and the same `config-cherryserver-ansible-apply` concurrency
-group as Ansible apply. The v1 request has string inputs `revision` and
-`source_run`; it may also set `protocol_version: "1"`.
+In v2, **Prepare production candidate** builds and scans the image. Lewo CI
+verifies the published candidate against the destination revision, dispatches the
+infrastructure workflow at `ref: main`, and waits for its first attempt. In v1,
+Lewo CI builds and scans the image before dispatch. The v1 request has string
+inputs `revision` and `source_run` and can set `protocol_version: "1"`.
+
+Both receiver protocols use the `production` environment and the same
+`config-cherryserver-ansible-apply` concurrency group as Ansible apply.
 [Lewo CI](https://github.com/artem-alekseenko/lewo/actions/workflows/ci.yml) ·
 [Receiver workflow](../.github/workflows/lewo-production-release.yml)
 
@@ -68,17 +71,28 @@ fixtures were taken from the pinned producer revision.
 ### Normal release, recovery and retry
 
 For a same-repository PR, run the candidate readiness workflow for its current
-head. Merge while its verified 24-hour candidate matches the resulting main
-tree. Lewo CI selects and sends that attempt. For a direct push without a
-candidate, Lewo reports `missing-candidate` before dispatch.
+head. Lewo CI can send that candidate after merge while its 24-hour scan is
+current and the resulting main tree, release policy and build inputs match.
+A direct push without a candidate or a candidate whose policy fingerprint
+differs from the merged revision produces `missing-candidate` before dispatch.
 
-To recover the exact current main, run **Prepare production candidate** at
-`main` without PR inputs. After it succeeds, run Lewo CI at `main` with the
-exact main SHA, candidate run ID and candidate attempt.
+To prepare the exact current revision for a release or warm up its build cache,
+run **Prepare production candidate** on `main` with both PR inputs empty.
 
 ```sh
 gh workflow run production-candidate.yml --repo artem-alekseenko/lewo --ref main
-gh workflow run ci.yml --repo artem-alekseenko/lewo --ref main   -f revision="$revision" -f source_run="$candidate_run" -f source_attempt="$candidate_attempt"
+```
+
+For a cache warm-up, verify the **Publish the exact-main production build cache**
+job in that run.
+[Lewo cache warm-up guide](https://github.com/artem-alekseenko/lewo/blob/main/deploy/ansible/production-image-release.md#входы-сборки-и-артефакты)
+
+For an approved rollout, wait for the candidate to succeed, then run Lewo CI
+on `main` with the exact main SHA, candidate run ID and candidate attempt.
+
+```sh
+gh workflow run ci.yml --repo artem-alekseenko/lewo --ref main \
+  -f revision="$revision" -f source_run="$candidate_run" -f source_attempt="$candidate_attempt"
 ```
 
 Use the same Lewo CI command for an exact-main candidate when retrying a failed
