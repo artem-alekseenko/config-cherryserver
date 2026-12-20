@@ -103,13 +103,24 @@ def _fetch_commit(repo, sha):
     return _read_commit(repo, sha)
 
 
+POLICY_PATHS = (
+    ".github/workflows/production-candidate.yml", ".github/workflows/check-image.yml",
+    "deploy/SECURITY_SCAN_POLICY.md", "deploy/scripts", "backend/deny.toml", "artifacts/rollout",
+)
+
+
+def _is_test_only(path):
+    # Mirrors Lewo deploy/scripts/candidate_evidence.py: tests never run in a release.
+    name = path.rsplit("/", 1)[-1]
+    return path.startswith("deploy/scripts/") and (
+        name.startswith("test_") or name == "image_archive_test_fixtures.py"
+        or path.startswith("deploy/scripts/fixtures/"))
+
+
 def policy_fingerprint(repo, revision):
-    entries = git(
-        repo, "ls-tree", revision, "--", ".github/workflows/production-candidate.yml",
-        ".github/workflows/check-image.yml", "deploy/SECURITY_SCAN_POLICY.md", "deploy/scripts",
-        "backend/deny.toml", "artifacts/rollout",
-    )
-    return hashlib.sha256(entries.strip()).hexdigest()
+    entries = git(repo, "ls-tree", "-r", "--full-tree", revision, "--", *POLICY_PATHS).decode().strip()
+    policy = "\n".join(entry for entry in entries.splitlines() if not _is_test_only(entry.split("\t", 1)[1]))
+    return hashlib.sha256(policy.encode()).hexdigest()
 
 
 def _items(endpoint, key=None):
