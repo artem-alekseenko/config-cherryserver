@@ -163,6 +163,33 @@ class ManifestTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 evidence._verify_git(Path("."), exact, REVISION, None, None)
 
+    def test_policy_fingerprint_ignores_lewo_tests_and_fixtures_only(self):
+        with TemporaryDirectory() as temp:
+            repo = Path(temp)
+            subprocess.run(["git", "init", "--quiet", str(repo)], check=True)
+
+            def commit(path, text):
+                file = repo / path
+                file.parent.mkdir(parents=True, exist_ok=True)
+                file.write_text(text)
+                subprocess.run(["git", "-C", str(repo), "add", path], check=True)
+                subprocess.run(["git", "-C", str(repo), "-c", "user.name=fixture", "-c",
+                                "user.email=fixture@example.invalid", "-c", "commit.gpgSign=false",
+                                "commit", "--quiet", "-m", path], check=True)
+                return subprocess.check_output(["git", "-C", str(repo), "rev-parse", "HEAD"], text=True).strip()
+
+            base = commit("deploy/scripts/release.py", "policy\n")
+            for path in ("deploy/scripts/test_release.py", "deploy/scripts/fixtures/sample.json",
+                         "deploy/scripts/image_archive_test_fixtures.py"):
+                with self.subTest(path=path):
+                    self.assertEqual(evidence.policy_fingerprint(repo, commit(path, path)),
+                                     evidence.policy_fingerprint(repo, base))
+            for path in ("deploy/scripts/release.py", "deploy/scripts/lib/helper.py",
+                         ".github/workflows/production-candidate.yml"):
+                with self.subTest(path=path):
+                    before = evidence.policy_fingerprint(repo, "HEAD")
+                    self.assertNotEqual(evidence.policy_fingerprint(repo, commit(path, path + " changed")), before)
+
     def test_registry_and_pulled_image_identity(self):
         spec = spec_from_file_location("lewo_host_state", ROOT / "ansible/roles/lewo_app/files/release-state.py")
         host = module_from_spec(spec)
