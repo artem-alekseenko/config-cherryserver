@@ -36,8 +36,8 @@ lewo_catalogue_version: 1
 lewo_catalogue_digest: 600bd8935c75057b72be7cc41d62a959018cf3a2a1f9d0f42e0d350cc7fc9d08
 lewo_catalogue_variant_count: 14
 lewo_product_mode: guided-only
-# Enable only after a dictionary version is imported and activated in production.
-lewo_vocabulary_enabled: false
+# Requires an active dictionary version in the production database.
+lewo_vocabulary_enabled: true
 lewo_experiment_status: draft
 
 # Single source for application, stores and backup policy.
