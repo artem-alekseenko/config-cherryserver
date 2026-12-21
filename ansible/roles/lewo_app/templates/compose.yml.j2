@@ -55,6 +55,9 @@ services:
       LEWO_LANGUAGE_PROFILE_PASSWORD: "${LEWO_LANGUAGE_PROFILE_PASSWORD}"
       LEWO_ONBOARDING_PASSWORD: "${LEWO_ONBOARDING_PASSWORD}"
       LEWO_CATALOGUE_PUBLISH_PASSWORD: "${LEWO_CATALOGUE_PUBLISH_PASSWORD}"
+      LEWO_KNOWLEDGE_PASSWORD: "${LEWO_KNOWLEDGE_PASSWORD}"
+      LEWO_KNOWLEDGE_IMPORT_PASSWORD: "${LEWO_KNOWLEDGE_IMPORT_PASSWORD}"
+      LEWO_LEARNING_PASSWORD: "${LEWO_LEARNING_PASSWORD}"
     volumes:
       - {{ lewo_app_root }}/scripts/grant-login-roles.sh:/grant-login-roles.sh:ro
     entrypoint: [/bin/sh, /grant-login-roles.sh]
@@ -71,6 +74,19 @@ services:
       LEWO_DATABASE_CATALOGUE_PUBLISH_URL: "postgres://lewo_catalogue_publisher_login:${LEWO_CATALOGUE_PUBLISH_PASSWORD}@postgres:5432/lewo"
       LEWO_MIGRATE_BIN: /app/migrate
       LEWO_IMPORT_CATALOGUE_BIN: /app/import_catalogue
+    depends_on:
+      postgres: {condition: service_healthy}
+      migrate: {condition: service_completed_successfully}
+      login-roles: {condition: service_completed_successfully}
+
+  # Operator one-shot. The snapshot directory is mounted on the command line.
+  knowledge-import:
+    <<: *app
+    profiles: [admin]
+    restart: "no"
+    entrypoint: [/app/knowledge_import]
+    environment:
+      LEWO_DATABASE_KNOWLEDGE_IMPORT_URL: "postgres://lewo_knowledge_import_login:${LEWO_KNOWLEDGE_IMPORT_PASSWORD}@postgres:5432/lewo"
     depends_on:
       postgres: {condition: service_healthy}
       migrate: {condition: service_completed_successfully}
@@ -186,6 +202,9 @@ services:
       LEWO_DATABASE_IDENTITY_ACCESS_URL: "postgres://lewo_identity_access_login:${LEWO_IDENTITY_ACCESS_PASSWORD}@postgres:5432/lewo"
       LEWO_DATABASE_LANGUAGE_PROFILE_URL: "postgres://lewo_language_profile_login:${LEWO_LANGUAGE_PROFILE_PASSWORD}@postgres:5432/lewo"
       LEWO_DATABASE_ONBOARDING_URL: "postgres://lewo_onboarding_login:${LEWO_ONBOARDING_PASSWORD}@postgres:5432/lewo"
+      LEWO_VOCABULARY_ENABLED: "{{ lewo_vocabulary_enabled | bool | lower }}"
+      LEWO_DATABASE_KNOWLEDGE_URL: "postgres://lewo_knowledge_login:${LEWO_KNOWLEDGE_PASSWORD}@postgres:5432/lewo"
+      LEWO_DATABASE_LEARNING_URL: "postgres://lewo_learning_login:${LEWO_LEARNING_PASSWORD}@postgres:5432/lewo"
       LEWO_DATABASE_MAX_CONNECTIONS: "{{ lewo_database_max_connections }}"
       LEWO_RETENTION_LOG_DAYS: "{{ lewo_retention.application_logs_days }}"
       LEWO_RETENTION_TRACE_DAYS: "{{ lewo_retention.traces_days }}"

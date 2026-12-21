@@ -29,6 +29,7 @@ lewo_catalogue_version: 1
 lewo_catalogue_digest: 600bd8935c75057b72be7cc41d62a959018cf3a2a1f9d0f42e0d350cc7fc9d08
 lewo_catalogue_variant_count: 14
 lewo_product_mode: guided-only
+lewo_vocabulary_enabled: false
 lewo_experiment_status: draft
 lewo_firebase_project_id: lewo-prod
 lewo_compose_project: lewo-production
