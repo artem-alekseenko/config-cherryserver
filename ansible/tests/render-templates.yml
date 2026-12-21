@@ -36,6 +36,9 @@
     vault_lewo_language_profile_password: test-profile-password
     vault_lewo_onboarding_password: test-onboarding-password
     vault_lewo_catalogue_publisher_password: test-catalogue-password
+    vault_lewo_knowledge_password: test-knowledge-password
+    vault_lewo_knowledge_import_password: test-knowledge-import-password
+    vault_lewo_learning_password: test-learning-password
     vault_lewo_hmac_deleted_identity: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
     vault_lewo_hmac_operation_digest: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
     vault_lewo_hmac_event_digest: cccccccccccccccccccccccccccccccc
@@ -244,6 +247,10 @@
           - "'email_link_callback_url' not in rendered_release_metadata"
           - "'https://lewo.app/auth/email-link' not in rendered_compose"
           - "'LEWO_DATABASE_ACCOUNT_POLICY_URL: \"postgres://lewo_account_policy_login:${LEWO_ACCOUNT_POLICY_PASSWORD}@postgres:5432/lewo\"' in rendered_compose"
+          - (rendered_compose | from_yaml).services['knowledge-import'].profiles == ['admin']
+          - (rendered_compose | from_yaml).services.app.environment.LEWO_VOCABULARY_ENABLED == (lewo_vocabulary_enabled | string | lower)
+          - "'LEWO_DATABASE_KNOWLEDGE_IMPORT_URL' not in (rendered_compose | from_yaml).services.app.environment"
+          - "'lewo_knowledge_import_login' in grant_login_roles_script"
           - "'LEWO_ACCOUNT_POLICY_PASSWORD=test-account-policy-password' in rendered_runtime_env"
           - "'600bd8935c75057b72be7cc41d62a959018cf3a2a1f9d0f42e0d350cc7fc9d08' in rendered_runtime_env"
           - "'LEWO_EXPECTED_CATALOGUE_VARIANT_COUNT=14' in rendered_runtime_env"

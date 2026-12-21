@@ -66,6 +66,9 @@
     - vault_lewo_language_profile_password
     - vault_lewo_onboarding_password
     - vault_lewo_catalogue_publisher_password
+    - vault_lewo_knowledge_password
+    - vault_lewo_knowledge_import_password
+    - vault_lewo_learning_password
     - vault_lewo_hmac_deleted_identity
     - vault_lewo_hmac_operation_digest
     - vault_lewo_hmac_event_digest
@@ -102,6 +105,9 @@
       - vault_lewo_language_profile_password is match('^[A-Za-z0-9._~-]{16,}$')
       - vault_lewo_onboarding_password is match('^[A-Za-z0-9._~-]{16,}$')
       - vault_lewo_catalogue_publisher_password is match('^[A-Za-z0-9._~-]{16,}$')
+      - vault_lewo_knowledge_password is match('^[A-Za-z0-9._~-]{16,}$')
+      - vault_lewo_knowledge_import_password is match('^[A-Za-z0-9._~-]{16,}$')
+      - vault_lewo_learning_password is match('^[A-Za-z0-9._~-]{16,}$')
       - vault_lewo_backup_encryption_key | string | length >= 32
       - vault_lewo_backup_encryption_key not in [vault_lewo_hmac_deleted_identity, vault_lewo_hmac_operation_digest, vault_lewo_hmac_event_digest, vault_lewo_hmac_timing_anchor]
       - >-
