@@ -3,12 +3,12 @@ name = "config-cherryserver"
 version = "0.1.0"
 requires-python = ">=3.15,<3.16"
 dependencies = [
-  "ansible-core==2.22.0",
+  "ansible-core==2.22.1",
 ]
 
 [dependency-groups]
 dev = [
-  "ansible-lint==26.11.0",
+  "ansible-lint==26.11.1",
   "pre-commit==4.7.0",
 ]
 

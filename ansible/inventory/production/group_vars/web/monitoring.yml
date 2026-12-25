@@ -44,9 +44,9 @@ monitoring_lewo_verified_expressions:
     + ((sum(increase(loki_s3_request_duration_seconds_count{operation="S3.GetObject",status_code!~"2..|404"}[15m])) > 10) or vector(0))
 
 # Monitoring Docker images.
-monitoring_prometheus_image: prom/prometheus:v3.16.0
-monitoring_blackbox_exporter_image: quay.io/prometheus/blackbox-exporter:v0.29.1
-monitoring_grafana_image: grafana/grafana:13.3.2
+monitoring_prometheus_image: prom/prometheus:v3.17.0
+monitoring_blackbox_exporter_image: quay.io/prometheus/blackbox-exporter:v0.30.0
+monitoring_grafana_image: grafana/grafana:13.4.1
 monitoring_node_exporter_image: prom/node-exporter:v1.13.1
-monitoring_nginx_exporter_image: nginx/nginx-prometheus-exporter:1.5.3
+monitoring_nginx_exporter_image: nginx/nginx-prometheus-exporter:1.5.5
 monitoring_cadvisor_image: ghcr.io/google/cadvisor:0.61.1
