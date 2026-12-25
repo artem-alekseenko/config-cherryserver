@@ -37,11 +37,13 @@ monitoring_lewo_verified_expressions:
     unless lewo_product_outcomes_total{result_code="fallback_or_error_rate"} offset 10m) or vector(0))
   # Observed on Loki 3.7.11 and Tempo 3.1.1 against the production B2 buckets.
   # Loki reports a missing-object GetObject as status 500 at startup, so reads
-  # page only past 10 failures in 15m; 404 is a normal missing-object answer.
+  # count only past 10 failures; 404 is a normal missing-object answer.
+  # Single failures are retried: alert on more than 3 in 30m. The exceeded B2
+  # transaction cap of December 2026 failed for hours and passes this limit.
   object_store_errors: >-
-    (sum(increase(loki_s3_request_duration_seconds_count{operation!="S3.GetObject",status_code!~"2..|404"}[15m])) or vector(0))
-    + (sum(increase(tempodb_backend_request_duration_seconds_count{status_code!~"2..|404"}[15m])) or vector(0))
-    + ((sum(increase(loki_s3_request_duration_seconds_count{operation="S3.GetObject",status_code!~"2..|404"}[15m])) > 10) or vector(0))
+    ((sum(increase(loki_s3_request_duration_seconds_count{operation!="S3.GetObject",status_code!~"2..|404"}[30m])) or vector(0))
+    + (sum(increase(tempodb_backend_request_duration_seconds_count{status_code!~"2..|404"}[30m])) or vector(0))
+    + ((sum(increase(loki_s3_request_duration_seconds_count{operation="S3.GetObject",status_code!~"2..|404"}[30m])) > 10) or vector(0))) > bool 3
 
 # Monitoring Docker images.
 monitoring_prometheus_image: prom/prometheus:v3.17.0

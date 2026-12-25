@@ -92,6 +92,16 @@
   when: monitoring_grafana_alerting_enabled | bool
   notify: restart grafana
 
+- name: Monitoring | Render host alert rules
+  ansible.builtin.template:
+    src: grafana-alert-rules-host.yml.j2
+    dest: "{{ monitoring_grafana_alerting_provisioning_dir }}/host-alert-rules.yml"
+    owner: root
+    group: root
+    mode: "0644"
+  when: monitoring_grafana_alerting_enabled | bool
+  notify: restart grafana
+
 - name: Monitoring | Render verified Lewo alert rules
   ansible.builtin.template:
     src: grafana-alert-rules-lewo.yml.j2

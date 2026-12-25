@@ -89,6 +89,9 @@ monitoring_alert_tls_warning_days: 21
 monitoring_alert_tls_critical_days: 7
 monitoring_alert_rootfs_warning_ratio: 0.80
 monitoring_alert_rootfs_critical_ratio: 0.90
+monitoring_alert_disk_drop_gib: 8
+monitoring_alert_memory_warning_ratio: 0.15
+monitoring_alert_memory_critical_ratio: 0.10
 
 monitoring_alert_probe_down_for: 2m
 monitoring_alert_target_down_for: 2m
@@ -108,6 +111,7 @@ monitoring_mail_enabled: "{{ site_manage_mail | default(false) }}"
 monitoring_mail_hostname: "mail.{{ mail_domain | default('example.com') }}"
 monitoring_lewo_live_url: https://lewo.app/live
 monitoring_lewo_ready_url: https://lewo.app/ready
+monitoring_lewo_test_ready_url: https://test.lewo.app/ready
 monitoring_lewo_collector_target: otel-collector:8889
 monitoring_lewo_loki_target: loki:3100
 monitoring_lewo_tempo_target: tempo:3200

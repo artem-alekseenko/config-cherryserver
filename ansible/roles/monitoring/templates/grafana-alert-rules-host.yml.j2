@@ -1,0 +1,18 @@
+{% from 'grafana-rule-macro.j2' import grafana_rule %}
+{% set rootfs = 'node_filesystem_avail_bytes{job="node_exporter",mountpoint="/",fstype!~"tmpfs|overlay"}' %}
+{% set memory = 'node_memory_MemAvailable_bytes{job="node_exporter"} / node_memory_MemTotal_bytes{job="node_exporter"}' %}
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: cherryserver-host
+    folder: {{ monitoring_alerting_folder_name }}
+    interval: 1m
+    rules:
+{# TargetDown already reports a dead exporter, so missing data stays quiet here. #}
+{{ grafana_rule('host', 'disk_drop_fast', 'HostDiskDropFast', '(' ~ rootfs ~ ' offset 24h - ' ~ rootfs ~ ') > bool ' ~ monitoring_alert_disk_drop_gib ~ ' * 2^30', '30m', 'Free disk space fell by more than ' ~ monitoring_alert_disk_drop_gib ~ ' GiB in 24h.', 'warning', 'OK') }}
+{{ grafana_rule('host', 'memory_low', 'HostMemoryLow', memory ~ ' < bool ' ~ monitoring_alert_memory_warning_ratio, '10m', 'Available memory is low. The server has no swap.', 'warning', 'OK') }}
+{{ grafana_rule('host', 'memory_critical', 'HostMemoryCritical', memory ~ ' < bool ' ~ monitoring_alert_memory_critical_ratio, '5m', 'Available memory is almost gone. The server has no swap.', 'critical', 'OK') }}
+{{ grafana_rule('host', 'oom_kill', 'HostOomKill', 'increase(node_vmstat_oom_kill{job="node_exporter"}[10m]) > bool 0', '0s', 'The kernel killed a process because memory ran out.', 'critical', 'OK') }}
+{{ grafana_rule('host', 'rebooted', 'HostRebooted', 'time() - node_boot_time_seconds{job="node_exporter"} < bool 600', '0s', 'The server rebooted less than 10m ago.', 'warning', 'OK') }}
+{{ grafana_rule('host', 'container_restart_loop', 'ContainerRestartLoop', 'max by (name) (changes(container_start_time_seconds{job="cadvisor",name!=""}[15m])) > bool 2', '0s', 'A container restarted more than twice in 15m.', 'critical', 'OK') }}

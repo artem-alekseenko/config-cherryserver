@@ -102,6 +102,8 @@
         - {src: ../roles/monitoring/templates/blackbox.yml.j2, dest: blackbox.yml}
         - {src: ../roles/monitoring/templates/grafana-alert-rules-lewo.yml.j2, dest: alerts.yml}
         - {src: ../roles/monitoring/templates/grafana-alert-rules-mail.yml.j2, dest: mail-alerts.yml}
+        - {src: ../roles/monitoring/templates/grafana-alert-rules-host.yml.j2, dest: host-alerts.yml}
+        - {src: ../roles/monitoring/templates/grafana-alert-rules.j2, dest: base-alerts.yml}
 
     - name: Render standalone Lewo certificate site
       ansible.builtin.template:
@@ -201,7 +203,9 @@
           - homepage_job.static_configs | length == 2
           - homepage_job.static_configs[0].targets == [monitoring_public_home_url]
           - homepage_job.static_configs[0].labels.__param_module == 'http_homepage'
+          - homepage_job.static_configs[0].labels.probe == 'homepage'
           - homepage_job.static_configs[1].targets == [monitoring_public_healthcheck_url]
+          - homepage_job.static_configs[1].labels.probe == 'healthz'
           - "'__param_module' not in (homepage_job.static_configs[1].labels | default({}))"
           - (probe_jobs | selectattr('job_name', 'equalto', 'lewo_live') | first).params.module == ['lewo_live']
           - (probe_jobs | selectattr('job_name', 'equalto', 'lewo_ready') | first).params.module == ['lewo_ready']
@@ -227,6 +231,44 @@
              | selectattr('job_name', 'match', '^mail_') | map(attribute='static_configs') | flatten }}
         mail_rules: "{{ (lookup('file', test_render_dir ~ '/mail-alerts.yml') | from_yaml).groups[0].rules }}"
         lewo_rules: "{{ (rendered_alerts | from_yaml).groups[0].rules }}"
+
+    - name: Assert host, Lewo and certificate alerts
+      ansible.builtin.assert:
+        that:
+          - all_uids | length == all_uids | unique | length
+          - (all_uids | map('length') | max) <= 40
+          - host_rules | map(attribute='title') | list == expected_host_titles
+          - host_rules | map(attribute='noDataState') | unique | list == ['OK']
+          - expected_lewo_titles | difference(lewo_rules | map(attribute='title')) | length == 0
+          - (lewo_rules | selectattr('title', 'equalto', 'LewoLiveDown') | first).labels.severity == 'critical'
+          - (lewo_rules | selectattr('title', 'equalto', 'TestStandDown') | first).labels.severity == 'warning'
+          - (lewo_rules | selectattr('title', 'equalto', 'LewoObjectStoreError') | first)['for'] == '15m'
+          - test_stand_job.static_configs[0].targets == [monitoring_lewo_test_ready_url]
+          - tls_rules | length == 2
+          - tls_rules | map(attribute='data') | map('first') | map(attribute='model.expr') | select('search', 'lewo_ready') | length == 2
+      vars:
+        expected_host_titles:
+          - HostDiskDropFast
+          - HostMemoryLow
+          - HostMemoryCritical
+          - HostOomKill
+          - HostRebooted
+          - ContainerRestartLoop
+        expected_lewo_titles:
+          - LewoWorkerStalled
+          - LewoOutboxExhausted
+          - LewoKnowledgeFault
+          - LewoLogsMissing
+          - TestStandDown
+        host_rules: "{{ (lookup('file', test_render_dir ~ '/host-alerts.yml') | from_yaml).groups[0].rules }}"
+        lewo_rules: "{{ (rendered_alerts | from_yaml).groups[0].rules }}"
+        mail_rules: "{{ (lookup('file', test_render_dir ~ '/mail-alerts.yml') | from_yaml).groups[0].rules }}"
+        base_rules: "{{ (lookup('file', test_render_dir ~ '/base-alerts.yml') | from_yaml).groups[0].rules }}"
+        tls_rules: "{{ base_rules | selectattr('title', 'search', '^TLSCertificate') | list }}"
+        all_uids: "{{ (host_rules + lewo_rules + mail_rules + base_rules) | map(attribute='uid') | list }}"
+        test_stand_job: >-
+          {{ (rendered_prometheus | from_yaml).scrape_configs
+             | selectattr('job_name', 'equalto', 'lewo_test_ready') | first }}
 
     - name: Assert blackbox config changes restart the exporter outside check mode
       ansible.builtin.assert:
