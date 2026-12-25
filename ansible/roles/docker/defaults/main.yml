@@ -29,3 +29,13 @@ docker_repo_prerequisite_packages:
 
 docker_legacy_source_files:
   - /etc/apt/sources.list.d/docker.list
+
+docker_image_cleanup_days: 30
+docker_image_cleanup_schedule: Sun *-*-* 05:30
+# Images of the current and previous Lewo release stay for a rollback.
+docker_image_cleanup_release_dir: /srv/apps/lewo/release
+# Images that run without a permanent container. Lewo backups need the first one.
+docker_image_cleanup_keep_repositories:
+  - ghcr.io/artem-alekseenko/lewo-minio-client
+  - curlimages/curl
+  - alpine
