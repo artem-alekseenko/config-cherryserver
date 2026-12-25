@@ -121,12 +121,11 @@ and the running container ID and image. A verified compatible rollback emits
 migration, check the write-pause and follow the database recovery decision in
 the [rollback runbook](lewo-rollback.md).
 
-After a confirmed release the Lewo owner maintains
-`LEWO_CONFIRMED_PRODUCTION` as JSON with `revision` and
-`public_input_sha256` from the actual confirmed server release. After rollback
-the owner revalidates and restores the pair for the running revision or clears
-the variable if the pair or server state is uncertain. The receiver does not need
-write access to Lewo.
+After a confirmed release, Lewo CI updates `LEWO_CONFIRMED_PRODUCTION` with
+`revision` and `public_input_sha256`. The Lewo owner updates it manually after a
+server rollback, a release outside CI, an `unknown` outcome, or a CI warning that
+the update failed. If the pair or server state is uncertain, the owner clears the
+variable. The receiver does not need write access to Lewo.
 
 The first-attempt result records actual UTC stage times and preserves the job's
 success or failure. GitHub concurrency occurs before the runner, so the lock
