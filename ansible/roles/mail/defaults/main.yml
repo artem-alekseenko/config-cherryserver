@@ -37,6 +37,8 @@ mail_backup_s3_region: ""
 mail_backup_s3_bucket: ""
 mail_backup_s3_prefix: stalwart/
 
+mail_metrics_dir: /var/lib/node_exporter/textfile_collector
+
 # Prepare files without starting the server, before restoring a backup.
 mail_restore: false
 

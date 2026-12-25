@@ -92,3 +92,42 @@ scrape_configs:
     static_configs:
       - targets: ["{{ monitoring_lewo_tempo_target }}"]
 {% endif %}
+{% if monitoring_mail_enabled | bool %}
+
+  - job_name: mail_smtp
+    # Every probe is a connection to the mail server, so keep them rare.
+    scrape_interval: 1m
+    scrape_timeout: 15s
+    metrics_path: /probe
+    static_configs:
+      - targets: ["{{ monitoring_mail_hostname }}:25"]
+        labels:
+          __param_module: mail_smtp
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: "{{ monitoring_blackbox_exporter_container_name }}:{{ monitoring_blackbox_exporter_port }}"
+
+  - job_name: mail_tls
+    # Every probe is a connection to the mail server, so keep them rare.
+    scrape_interval: 1m
+    scrape_timeout: 15s
+    metrics_path: /probe
+    static_configs:
+      - targets: ["{{ monitoring_mail_hostname }}:465"]
+        labels:
+          __param_module: mail_submissions
+      - targets: ["{{ monitoring_mail_hostname }}:993"]
+        labels:
+          __param_module: mail_imaps
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: "{{ monitoring_blackbox_exporter_container_name }}:{{ monitoring_blackbox_exporter_port }}"
+{% endif %}

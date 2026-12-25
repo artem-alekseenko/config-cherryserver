@@ -62,6 +62,7 @@
     - name: Set immutable image and observed-metric placeholders for rendering only
       ansible.builtin.set_fact:
         monitoring_lewo_enabled: true
+        monitoring_mail_enabled: true
         lewo_app_image: registry.example/lewo/app@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
         lewo_alloy_image: registry.example/grafana/alloy@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
         lewo_loki_image: registry.example/grafana/loki@sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
@@ -100,6 +101,7 @@
         - {src: ../roles/monitoring/templates/prometheus.yml.j2, dest: prometheus.yml}
         - {src: ../roles/monitoring/templates/blackbox.yml.j2, dest: blackbox.yml}
         - {src: ../roles/monitoring/templates/grafana-alert-rules-lewo.yml.j2, dest: alerts.yml}
+        - {src: ../roles/monitoring/templates/grafana-alert-rules-mail.yml.j2, dest: mail-alerts.yml}
 
     - name: Render standalone Lewo certificate site
       ansible.builtin.template:
@@ -207,6 +209,24 @@
         blackbox_modules: "{{ (rendered_blackbox | from_yaml).modules }}"
         probe_jobs: "{{ (rendered_prometheus | from_yaml).scrape_configs }}"
         homepage_job: "{{ probe_jobs | selectattr('job_name', 'equalto', 'blackbox_http_2xx') | first }}"
+
+    - name: Assert mail probes and alerts
+      ansible.builtin.assert:
+        that:
+          - mail_probes | map(attribute='targets') | flatten == ['mail.lewo.app:25', 'mail.lewo.app:465', 'mail.lewo.app:993']
+          - mail_probes | map(attribute='labels.__param_module') | difference(blackbox_modules.keys()) | length == 0
+          - mail_rules | map(attribute='uid') | list == ['mail_backup_missed', 'mail_port_down', 'mail_certificate_expiry', 'mail_memory_high']
+          - mail_rules | map(attribute='noDataState') | unique == ['Alerting']
+          - "'mail_backup_last_success_unixtime' in mail_rules[0].data[0].model.expr"
+          - lewo_rules | map(attribute='labels.component') | unique == ['lewo']
+          - lewo_rules | map(attribute='uid') | reject('match', '^lewo_') | length == 0
+      vars:
+        blackbox_modules: "{{ (rendered_blackbox | from_yaml).modules }}"
+        mail_probes: >-
+          {{ (rendered_prometheus | from_yaml).scrape_configs
+             | selectattr('job_name', 'match', '^mail_') | map(attribute='static_configs') | flatten }}
+        mail_rules: "{{ (lookup('file', test_render_dir ~ '/mail-alerts.yml') | from_yaml).groups[0].rules }}"
+        lewo_rules: "{{ (rendered_alerts | from_yaml).groups[0].rules }}"
 
     - name: Assert blackbox config changes restart the exporter outside check mode
       ansible.builtin.assert:

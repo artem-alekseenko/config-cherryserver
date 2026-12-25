@@ -181,6 +181,12 @@ class MailRoleTest(unittest.TestCase):
 
         backup = self.make_backup()
 
+        with self.subTest("monitoring sees the backup and keeps its last known time"):
+            self.assertAlmostEqual(self.backup_metric(PROJECT), time.time(), delta=120)
+            saved = self.backup_metric(PROJECT)
+            # This container has no backup event, like a recreated mail server.
+            self.assertEqual(self.backup_metric(f"{PROJECT}-s3"), saved)
+
         # Reinstall: nothing but Vault, the repository and the bucket remains.
         run("docker", "rm", "--force", PROJECT)
         shutil.rmtree(self.mail / "data")
@@ -213,6 +219,13 @@ class MailRoleTest(unittest.TestCase):
         manifest = next((self.work / "s3").glob(pattern))
         self.assertIn("aes256Gcm", manifest.read_text())
         return manifest.parent
+
+    def backup_metric(self, container):
+        output = self.work / "mail_backup.prom"
+        run("ansible/roles/mail/files/mail-backup-metric.sh", container, str(output))
+        name, value = output.read_text().split()
+        self.assertEqual(name, "mail_backup_last_success_unixtime")
+        return int(value)
 
     def request_backup(self):
         """Request a backup in recovery mode, as an operator would before a reinstall."""

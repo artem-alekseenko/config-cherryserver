@@ -31,3 +31,34 @@ modules:
       preferred_ip_protocol: ip4
       fail_if_body_not_matches_regexp:
         - '^\{"status":"ready"\}$'
+{% if monitoring_mail_enabled | bool %}
+  mail_smtp:
+    prober: tcp
+    timeout: 10s
+    tcp:
+      preferred_ip_protocol: ip4
+      query_response:
+        - expect: '^220 '
+        - send: QUIT
+        - expect: '^221 '
+  mail_submissions:
+    prober: tcp
+    timeout: 10s
+    tcp:
+      preferred_ip_protocol: ip4
+      tls: true
+      query_response:
+        - expect: '^220 '
+        - send: QUIT
+        - expect: '^221 '
+  mail_imaps:
+    prober: tcp
+    timeout: 10s
+    tcp:
+      preferred_ip_protocol: ip4
+      tls: true
+      query_response:
+        - expect: '^\* OK '
+        - send: a LOGOUT
+        - expect: '^\* BYE'
+{% endif %}

@@ -1,0 +1,37 @@
+---
+# The monitoring role creates the same directory, but it runs after this one.
+- name: Mail | Ensure the metrics directory exists
+  ansible.builtin.file:
+    path: "{{ mail_metrics_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Mail | Install the backup age check
+  ansible.builtin.copy:
+    src: mail-backup-metric.sh
+    dest: "{{ mail_root }}/bin/mail-backup-metric.sh"
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Mail | Install the backup age timer
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - mail-backup-metric.service
+    - mail-backup-metric.timer
+  register: mail_metric_units
+
+- name: Mail | Enable the backup age timer
+  ansible.builtin.systemd_service:
+    name: mail-backup-metric.timer
+    enabled: true
+    state: started
+    daemon_reload: "{{ mail_metric_units is changed }}"
+  when: not ansible_check_mode

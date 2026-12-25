@@ -103,3 +103,15 @@
     - monitoring_grafana_alerting_enabled | bool
     - monitoring_lewo_enabled | bool
   notify: restart grafana
+
+- name: Monitoring | Render mail alert rules
+  ansible.builtin.template:
+    src: grafana-alert-rules-mail.yml.j2
+    dest: "{{ monitoring_grafana_alerting_provisioning_dir }}/mail-alert-rules.yml"
+    owner: root
+    group: root
+    mode: "0644"
+  when:
+    - monitoring_grafana_alerting_enabled | bool
+    - monitoring_mail_enabled | bool
+  notify: restart grafana

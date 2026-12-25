@@ -11,3 +11,7 @@
 - name: Mail | Start and configure the server
   ansible.builtin.import_tasks: service.yml
   when: not mail_restore | bool
+
+- name: Mail | Report the backup age to monitoring
+  ansible.builtin.import_tasks: metric.yml
+  when: not mail_restore | bool

@@ -104,6 +104,8 @@ monitoring_alerting_uid_prefix: external
 # Lewo targets are prepared here but activated only with the separately
 # approved Lewo release.
 monitoring_lewo_enabled: "{{ lewo_deployment_enabled | default(false) }}"
+monitoring_mail_enabled: "{{ site_manage_mail | default(false) }}"
+monitoring_mail_hostname: "mail.{{ mail_domain | default('example.com') }}"
 monitoring_lewo_live_url: https://lewo.app/live
 monitoring_lewo_ready_url: https://lewo.app/ready
 monitoring_lewo_collector_target: otel-collector:8889

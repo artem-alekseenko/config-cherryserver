@@ -13,7 +13,7 @@ SWITCHES = [
     "site_manage_platform", "site_manage_last", "site_manage_lewo",
     "site_manage_certificates", "site_manage_monitoring",
 ]
-# Mail is off by default and owns its certificate, so it is tested separately
+# Mail owns its certificate and affects no other component, so it is tested separately
 # instead of doubling the number of combinations below.
 ALL_SWITCHES = SWITCHES + ["site_manage_mail"]
 ALL_CERTIFICATES = ["last.international", "lewo.app", "test.lewo.app"]
@@ -125,7 +125,8 @@ class SiteComponentTests(composition.AnsiblePlaybookTests):
     def test_defaults_preserve_order_and_all_certificate_definitions(self):
         self.run_selection(
             {}, composition.PREPARE_ROLES + [
-                "last_site", "certbot", "lewo_site", "monitoring", "unattended_upgrades",
+                "last_site", "certbot", "lewo_site", "mail", "monitoring",
+                "unattended_upgrades",
             ], ALL_CERTIFICATES,
         )
 
@@ -157,11 +158,10 @@ class SiteComponentTests(composition.AnsiblePlaybookTests):
     def test_mail_does_not_select_other_certificates(self):
         self.run_selection(self.only("site_manage_mail"), ["mail"], [])
 
-    def test_mail_runs_after_lewo_and_before_monitoring(self):
+    def test_mail_can_be_skipped_during_a_restore(self):
         self.run_selection(
-            {"site_manage_mail": True}, composition.PREPARE_ROLES + [
-                "last_site", "certbot", "lewo_site", "mail", "monitoring",
-                "unattended_upgrades",
+            {"site_manage_mail": False}, composition.PREPARE_ROLES + [
+                "last_site", "certbot", "lewo_site", "monitoring", "unattended_upgrades",
             ], ALL_CERTIFICATES,
         )
 
@@ -174,7 +174,7 @@ class SiteComponentTests(composition.AnsiblePlaybookTests):
     def test_certificate_switch_skips_certbot(self):
         self.run_selection(
             {"site_manage_certificates": False},
-            composition.PREPARE_ROLES + ["last_site", "lewo_site", "monitoring", "unattended_upgrades"],
+            composition.PREPARE_ROLES + ["last_site", "lewo_site", "mail", "monitoring", "unattended_upgrades"],
             ALL_CERTIFICATES,
         )
 
@@ -236,7 +236,8 @@ class SiteComponentTests(composition.AnsiblePlaybookTests):
                     expected.append("monitoring")
                 if platform:
                     expected.append("unattended_upgrades")
-                self.run_selection(dict(zip(SWITCHES, values)), expected, selected)
+                self.run_selection(
+                    dict(zip(SWITCHES, values)) | {"site_manage_mail": False}, expected, selected)
 
     def test_real_site_leaves_a_deployed_lewo_untouched_without_approval(self):
         overrides = self.only("site_manage_lewo") | {

@@ -1,0 +1,8 @@
+[Unit]
+Description=Export the age of the last mail backup
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart={{ mail_root }}/bin/mail-backup-metric.sh {{ mail_container_name }} {{ mail_metrics_dir }}/mail_backup.prom
