@@ -8,10 +8,12 @@
     - ../roles/last_site/defaults/main.yml
     - ../roles/monitoring/defaults/main.yml
     - ../roles/lewo_app/defaults/main.yml
+    - ../roles/mail/defaults/main.yml
     - ../inventory/production/group_vars/web/certificates.yml
     - ../inventory/production/group_vars/web/firewall.yml
     - ../inventory/production/group_vars/web/last.yml
     - ../inventory/production/group_vars/web/lewo.yml
+    - ../inventory/production/group_vars/web/mail.yml
     - ../inventory/production/group_vars/web/monitoring.yml
     - ../inventory/production/group_vars/web/nginx.yml
     - ../inventory/production/group_vars/web/platform.yml
@@ -120,6 +122,35 @@
         certbot_lineage_stat:
           stat:
             exists: true
+
+    - name: Render the mail site before and after certificate issuance
+      ansible.builtin.template:
+        src: ../roles/mail/templates/nginx-mail.conf.j2
+        dest: "{{ test_render_dir }}/mail-{{ item }}.conf"
+        mode: "0600"
+      loop: [http, tls]
+      vars:
+        mail_certificate_stat:
+          stat:
+            exists: "{{ item == 'tls' }}"
+
+    - name: Assert mail mailboxes and web endpoint
+      ansible.builtin.assert:
+        that:
+          - mail_accounts | map(attribute='name') | list == ['info', 'support', 'postmaster', 'abuse']
+          - "'server_name mail.lewo.app;' in mail_http"
+          - "'/.well-known/acme-challenge/' in mail_http"
+          - "'ssl_certificate' not in mail_http"
+          - "'ssl_certificate /etc/letsencrypt/live/mail.lewo.app/fullchain.pem;' in mail_tls"
+          - "'proxy_set_header X-Forwarded-For $remote_addr;' in mail_tls"
+          - mail_compose.services.stalwart.image is search('@sha256:[0-9a-f]{64}$')
+          - mail_compose.services.stalwart.ports == ['25:25', '465:465', '993:993', '127.0.0.1:18090:8080']
+          - mail_compose.services.recovery.ports == ['127.0.0.1:18091:8080']
+          - mail_compose.services.recovery.profiles == ['recovery']
+      vars:
+        mail_http: "{{ lookup('file', test_render_dir ~ '/mail-http.conf') }}"
+        mail_tls: "{{ lookup('file', test_render_dir ~ '/mail-tls.conf') }}"
+        mail_compose: "{{ lookup('template', '../roles/mail/templates/compose.yml.j2') | from_yaml }}"
 
     - name: Render placeholder secret environment for Compose validation
       ansible.builtin.template:

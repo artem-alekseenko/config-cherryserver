@@ -63,6 +63,12 @@
         public: true
       when: site_manage_lewo | bool
 
+    - name: Configure mail
+      ansible.builtin.import_role:
+        name: mail
+        public: true
+      when: site_manage_mail | bool
+
     - name: Configure monitoring
       ansible.builtin.import_tasks: tasks/monitoring.yml
       when: site_manage_monitoring | bool

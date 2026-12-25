@@ -1,0 +1,45 @@
+---
+mail_domain: example.com
+mail_hostname: "mail.{{ mail_domain }}"
+# Each entry becomes a separate mailbox: {name: info, description: "..."}.
+mail_accounts: []
+
+mail_image: ""
+mail_cli_version: ""
+mail_cli_sha256: ""
+mail_cli_url: >-
+  https://github.com/stalwartlabs/cli/releases/download/v{{ mail_cli_version }}/stalwart-cli-x86_64-unknown-linux-musl.tar.xz
+
+mail_root: /srv/mail
+mail_owner: root
+mail_group: root
+# The official image runs as this unprivileged user.
+mail_container_uid: 2000
+mail_container_gid: 2000
+
+mail_container_name: stalwart
+mail_compose_project: mail
+mail_memory_limit: 512m
+mail_rocksdb_cache_bytes: 33554432
+mail_rocksdb_buffer_bytes: 33554432
+mail_message_budget_bytes: 67108864
+
+# Docker publishes these ports past UFW, so list only public mail protocols.
+mail_published_ports:
+  - "25:25"
+  - "465:465"
+  - "993:993"
+mail_http_port: 18090
+mail_recovery_port: 18091
+
+mail_backup_s3_endpoint: ""
+mail_backup_s3_region: ""
+mail_backup_s3_bucket: ""
+mail_backup_s3_prefix: stalwart/
+
+# Prepare files without starting the server, before restoring a backup.
+mail_restore: false
+
+mail_manage_certificate: "{{ (site_manage_certificates | default(true) | bool) and (certbot_enabled | default(false) | bool) }}"
+mail_certificate_dir: "/etc/letsencrypt/live/{{ mail_hostname }}"
+mail_webroot_path: "{{ certbot_webroot_path | default('/var/www/certbot') }}"

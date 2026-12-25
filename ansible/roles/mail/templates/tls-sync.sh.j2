@@ -1,0 +1,27 @@
+#!/bin/sh
+# Certbot deploy hook: give the mail container a readable certificate copy.
+set -eu
+umask 077
+
+source={{ mail_certificate_dir }}
+target={{ mail_root }}/tls
+
+# Certbot runs every deploy hook for every renewed certificate.
+if [ -n "${RENEWED_LINEAGE:-}" ] && [ "$RENEWED_LINEAGE" != "$source" ]; then
+  exit 0
+fi
+if cmp -s "$source/fullchain.pem" "$target/fullchain.pem" \
+  && cmp -s "$source/privkey.pem" "$target/privkey.pem"; then
+  exit 0
+fi
+
+for file in privkey.pem fullchain.pem; do
+  install -o {{ mail_container_uid }} -g {{ mail_container_gid }} -m 0400 "$source/$file" "$target/$file.new"
+done
+mv "$target/privkey.pem.new" "$target/privkey.pem"
+mv "$target/fullchain.pem.new" "$target/fullchain.pem"
+
+if [ -n "$(docker ps --quiet --filter 'name=^{{ mail_container_name }}$')" ]; then
+  docker kill --signal HUP {{ mail_container_name }} >/dev/null
+fi
+echo updated

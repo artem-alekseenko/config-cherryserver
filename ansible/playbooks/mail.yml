@@ -1,0 +1,8 @@
+---
+- name: Configure mail on an existing web VPS
+  hosts: web
+  become: true
+  gather_facts: true
+
+  roles:
+    - role: mail

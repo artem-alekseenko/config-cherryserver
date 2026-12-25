@@ -10,6 +10,7 @@
     - site_manage_lewo
     - site_manage_certificates
     - site_manage_monitoring
+    - site_manage_mail
 
 - name: Site | Resolve certificate owners selected for this run
   ansible.builtin.set_fact:

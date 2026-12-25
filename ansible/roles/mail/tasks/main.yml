@@ -1,0 +1,13 @@
+---
+- name: Mail | Check required settings
+  ansible.builtin.import_tasks: preflight.yml
+
+- name: Mail | Prepare files
+  ansible.builtin.import_tasks: files.yml
+
+- name: Mail | Publish the web endpoint and certificate
+  ansible.builtin.import_tasks: web.yml
+
+- name: Mail | Start and configure the server
+  ansible.builtin.import_tasks: service.yml
+  when: not mail_restore | bool

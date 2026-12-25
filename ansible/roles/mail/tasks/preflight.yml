@@ -1,0 +1,34 @@
+---
+- name: Mail | Require pinned software and complete public settings
+  ansible.builtin.assert:
+    that:
+      - mail_image is match('^[a-z0-9][a-z0-9._/-]+(:[A-Za-z0-9._-]+)?@sha256:[0-9a-f]{64}$')
+      - mail_cli_sha256 is match('^[0-9a-f]{64}$')
+      - mail_accounts | length > 0
+      - mail_accounts | map(attribute='name') | unique | length == mail_accounts | length
+      - mail_backup_s3_endpoint is match('^https?://')
+      - mail_backup_s3_region | length > 0
+      - mail_backup_s3_bucket | length > 0
+    fail_msg: Mail requires a pinned image and CLI, unique accounts and a backup bucket.
+
+- name: Mail | Require Vault secrets
+  ansible.builtin.assert:
+    that:
+      - vault_mail_backup_s3_key_id | default('') is match('^[A-Za-z0-9/+=_-]+$')
+      - vault_mail_backup_s3_secret | default('') is match('^[A-Za-z0-9/+=_-]+$')
+      - vault_mail_backup_encryption_key | default('') is match('^[A-Za-z0-9+/]{43}=$')
+      - >-
+        mail_accounts | map(attribute='name') | difference(
+        (vault_mail_account_passwords | default({})).keys() | list) | length == 0
+      - (vault_mail_account_passwords | default({})).values() | map('length') | min | default(0) >= 16
+      # Stalwart takes values that start with "_", "$" or "{" for password hashes.
+      - >-
+        (vault_mail_account_passwords | default({})).values()
+        | reject('match', '^[A-Za-z0-9]') | list | length == 0
+    fail_msg: >-
+      Set vault_mail_backup_s3_key_id, vault_mail_backup_s3_secret,
+      vault_mail_backup_encryption_key (openssl rand -base64 32) and
+      vault_mail_account_passwords with at least 16 characters per mailbox,
+      each starting with a letter or digit.
+    quiet: true
+  no_log: true

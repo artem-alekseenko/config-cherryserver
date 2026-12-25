@@ -1,0 +1,8 @@
+{% macro env(name) %}{"@type":"EnvironmentVariable","variableName":"{{ name }}"}{% endmacro %}
+{"@type":"upsert","object":"Domain","matchOn":["name"],"value":{"domain":{"name":{{ mail_domain | to_json }},"certificateManagement":{"@type":"Manual"},"dkimManagement":{"@type":"Automatic"},"dnsManagement":{"@type":"Manual"}}}}
+{"@type":"reconcile","object":"NetworkListener","matchOn":["name"],"value":{"smtp":{"name":"smtp","protocol":"smtp","bind":{"0.0.0.0:25":true}},"submissions":{"name":"submissions","protocol":"smtp","bind":{"0.0.0.0:465":true},"implicitTls":true},"imaps":{"name":"imaps","protocol":"imap","bind":{"0.0.0.0:993":true},"implicitTls":true},"http":{"name":"http","protocol":"http","bind":{"0.0.0.0:8080":true},"useTls":false}}}
+{"@type":"upsert","object":"SymmetricKey","matchOn":["description"],"value":{"backup":{"description":"backup","key":{{ env('MAIL_BACKUP_KEY') }}}}}
+{"@type":"update","object":"DataRetention","value":{"backupTarget":{"@type":"S3","bucket":{{ mail_backup_s3_bucket | to_json }},"region":{"@type":"Custom","url":{{ mail_backup_s3_endpoint | to_json }},"region":{{ mail_backup_s3_region | to_json }}},"accessKeyId":{{ env('MAIL_BACKUP_S3_KEY_ID') }},"secretKey":{{ env('MAIL_BACKUP_S3_SECRET') }},"keyPrefix":{{ mail_backup_s3_prefix | to_json }}},"backupEncryptionKey":"#backup"}}
+{"@type":"update","object":"Http","value":{"clientIpSource":"xForwardedFor"}}
+{"@type":"reconcile","object":"Tracer","matchOn":["@type"],"value":{"console":{"@type":"Stdout","enable":true,"level":"info","ansi":false}}}
+{"@type":"update","object":"SystemSettings","value":{"defaultHostname":{{ mail_hostname | to_json }},"defaultDomainId":"#domain","maxBufferedMemory":{{ mail_message_budget_bytes | int }}}}

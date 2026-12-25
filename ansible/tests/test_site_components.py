@@ -13,6 +13,9 @@ SWITCHES = [
     "site_manage_platform", "site_manage_last", "site_manage_lewo",
     "site_manage_certificates", "site_manage_monitoring",
 ]
+# Mail is off by default and owns its certificate, so it is tested separately
+# instead of doubling the number of combinations below.
+ALL_SWITCHES = SWITCHES + ["site_manage_mail"]
 ALL_CERTIFICATES = ["last.international", "lewo.app", "test.lewo.app"]
 
 
@@ -33,7 +36,7 @@ class SiteComponentTests(composition.AnsiblePlaybookTests):
             "app_dirs": ["main"], "ufw": ["main"], "ssh_hardening": ["main"],
             "nginx": ["main", "service"], "last_site": ["vhost"],
             "certbot": ["main"], "lewo_site": ["application"],
-            "monitoring": ["main"], "unattended_upgrades": ["main"],
+            "mail": ["main"], "monitoring": ["main"], "unattended_upgrades": ["main"],
         }
         for role, entries in roles.items():
             directory = cls.stub_roles / role / "tasks"
@@ -117,7 +120,7 @@ class SiteComponentTests(composition.AnsiblePlaybookTests):
 
     @staticmethod
     def only(*names):
-        return {switch: switch in names for switch in SWITCHES}
+        return {switch: switch in names for switch in ALL_SWITCHES}
 
     def test_defaults_preserve_order_and_all_certificate_definitions(self):
         self.run_selection(
@@ -149,6 +152,17 @@ class SiteComponentTests(composition.AnsiblePlaybookTests):
         self.run_selection(
             self.only("site_manage_monitoring", "site_manage_certificates"),
             ["certbot", "monitoring"], ["last.international"],
+        )
+
+    def test_mail_does_not_select_other_certificates(self):
+        self.run_selection(self.only("site_manage_mail"), ["mail"], [])
+
+    def test_mail_runs_after_lewo_and_before_monitoring(self):
+        self.run_selection(
+            {"site_manage_mail": True}, composition.PREPARE_ROLES + [
+                "last_site", "certbot", "lewo_site", "mail", "monitoring",
+                "unattended_upgrades",
+            ], ALL_CERTIFICATES,
         )
 
     def test_platform_without_sites_starts_nginx_and_skips_site_directories(self):
