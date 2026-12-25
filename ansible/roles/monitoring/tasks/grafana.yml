@@ -35,32 +35,15 @@
   when: monitoring_lewo_enabled | bool
   notify: restart grafana
 
-- name: Monitoring | Render Grafana dashboards provisioning
-  ansible.builtin.template:
-    src: grafana-dashboards.yml.j2
-    dest: "{{ monitoring_grafana_dashboards_provisioning_dir }}/dashboards.yml"
-    owner: root
-    group: root
-    mode: "0644"
-
-- name: Monitoring | Copy static Grafana dashboard JSON files
-  ansible.builtin.copy:
-    src: "dashboards/{{ item }}"
-    dest: "{{ monitoring_grafana_dashboards_dir }}/{{ item }}"
-    owner: root
-    group: root
-    mode: "0644"
+# Git Sync owns the dashboards. Two owners cannot share one dashboard UID.
+- name: Monitoring | Remove dashboards previously copied by Ansible
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
   loop:
-    - server-overview.json
-    - containers-overview.json
-
-- name: Monitoring | Render external uptime Grafana dashboard
-  ansible.builtin.template:
-    src: dashboards/external-uptime.json.j2
-    dest: "{{ monitoring_grafana_dashboards_dir }}/external-uptime.json"
-    owner: root
-    group: root
-    mode: "0644"
+    - "{{ monitoring_grafana_provisioning_dir }}/dashboards"
+    - "{{ monitoring_grafana_dir }}/dashboards"
+  notify: restart grafana
 
 - name: Monitoring | Render Grafana alerting contact points provisioning
   ansible.builtin.template:

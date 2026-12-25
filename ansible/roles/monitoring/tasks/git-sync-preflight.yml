@@ -1,0 +1,36 @@
+---
+# Runs before any change: without API access the old dashboards must stay.
+- name: Monitoring | Look for dashboards copied by Ansible
+  ansible.builtin.stat:
+    path: "{{ monitoring_grafana_provisioning_dir }}/dashboards/dashboards.yml"
+  register: monitoring_old_dashboards
+
+- name: Monitoring | Read the current Git Sync repository
+  ansible.builtin.uri:
+    url: "{{ monitoring_grafana_git_sync_api }}/{{ monitoring_grafana_git_sync_name }}"
+    url_username: "{{ monitoring_grafana_admin_user }}"
+    url_password: "{{ vault_monitoring_grafana_admin_password }}"
+    force_basic_auth: true
+    headers:
+      Host: "{{ monitoring_domain }}"
+    status_code: [200, 404]
+  register: monitoring_git_sync_preflight
+  failed_when: false
+  changed_when: false
+  check_mode: false
+  no_log: true
+
+- name: Monitoring | Check access to the Grafana API
+  ansible.builtin.assert:
+    that:
+      # -1: no answer. Allowed when there are no old dashboards to lose,
+      # as on a new server.
+      - >-
+        monitoring_git_sync_preflight.status in [200, 404]
+        or (monitoring_git_sync_preflight.status == -1
+        and not monitoring_old_dashboards.stat.exists)
+    fail_msg: >-
+      Grafana API answered {{ monitoring_git_sync_preflight.status }}.
+      For -1, start Grafana first. For 401 or 403, make vault_monitoring_grafana_admin_password match the
+      current password of the Grafana admin. Nothing was changed.
+    success_msg: Grafana API is ready for Git Sync.

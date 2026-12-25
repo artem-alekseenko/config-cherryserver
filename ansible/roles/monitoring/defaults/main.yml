@@ -11,9 +11,7 @@ monitoring_prometheus_rules_dir: "{{ monitoring_prometheus_dir }}/rules"
 monitoring_grafana_dir: "{{ monitoring_root_dir }}/grafana"
 monitoring_grafana_provisioning_dir: "{{ monitoring_grafana_dir }}/provisioning"
 monitoring_grafana_datasources_dir: "{{ monitoring_grafana_provisioning_dir }}/datasources"
-monitoring_grafana_dashboards_provisioning_dir: "{{ monitoring_grafana_provisioning_dir }}/dashboards"
 monitoring_grafana_alerting_provisioning_dir: "{{ monitoring_grafana_provisioning_dir }}/alerting"
-monitoring_grafana_dashboards_dir: "{{ monitoring_grafana_dir }}/dashboards"
 
 monitoring_compose_file: "{{ monitoring_root_dir }}/compose.monitoring.yml"
 monitoring_env_file: "{{ monitoring_env_dir }}/monitoring.env"
@@ -27,6 +25,24 @@ monitoring_grafana_port: 3000
 monitoring_grafana_admin_user: admin
 monitoring_grafana_admin_password_file: "{{ monitoring_env_dir }}/grafana_admin_password"
 monitoring_grafana_admin_password_container_file: /run/secrets/grafana_admin_password
+
+# Dashboards come from a public repository, so Git Sync needs no token.
+monitoring_grafana_git_sync_name: grafana-cherryserver
+monitoring_grafana_git_sync_api: >-
+  http://{{ monitoring_grafana_bind_host }}:{{ monitoring_grafana_port }}/apis/provisioning.grafana.app/v1beta1/namespaces/default/repositories
+monitoring_grafana_git_sync_spec:
+  title: grafana-cherryserver
+  type: github
+  github:
+    url: https://github.com/artem-alekseenko/grafana-cherryserver
+    branch: main
+    path: dashboards
+  sync:
+    enabled: true
+    target: folder
+    intervalSeconds: 300
+  # An empty list makes the dashboards read-only in Grafana.
+  workflows: []
 
 monitoring_prometheus_port: 9090
 monitoring_blackbox_exporter_port: 9115

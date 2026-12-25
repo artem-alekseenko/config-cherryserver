@@ -42,9 +42,7 @@ services:
     volumes:
       - {{ monitoring_grafana_dir }}/grafana.ini:/etc/grafana/grafana.ini:ro
       - {{ monitoring_grafana_datasources_dir }}:/etc/grafana/provisioning/datasources:ro
-      - {{ monitoring_grafana_dashboards_provisioning_dir }}:/etc/grafana/provisioning/dashboards:ro
       - {{ monitoring_grafana_alerting_provisioning_dir }}:/etc/grafana/provisioning/alerting:ro
-      - {{ monitoring_grafana_dashboards_dir }}:/var/lib/grafana/dashboards:ro
       - grafana-data:/var/lib/grafana
     networks:
       - {{ monitoring_docker_network_name }}

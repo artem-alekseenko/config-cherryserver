@@ -1,0 +1,70 @@
+---
+- name: Monitoring | Restart Grafana before Git Sync
+  ansible.builtin.meta: flush_handlers
+
+- name: Monitoring | Wait for Grafana
+  ansible.builtin.uri:
+    url: "http://{{ monitoring_grafana_bind_host }}:{{ monitoring_grafana_port }}/api/health"
+    headers:
+      Host: "{{ monitoring_domain }}"
+  register: monitoring_grafana_health
+  until: monitoring_grafana_health.status == 200
+  retries: 30
+  delay: 2
+
+- name: Monitoring | Read the Git Sync repository
+  ansible.builtin.uri:
+    url: "{{ monitoring_grafana_git_sync_api }}/{{ monitoring_grafana_git_sync_name }}"
+    url_username: "{{ monitoring_grafana_admin_user }}"
+    url_password: "{{ vault_monitoring_grafana_admin_password }}"
+    force_basic_auth: true
+    headers:
+      Host: "{{ monitoring_domain }}"
+    status_code: [200, 404]
+  register: monitoring_git_sync_current
+  no_log: true
+
+- name: Monitoring | Save the Git Sync repository
+  vars:
+    monitoring_git_sync_exists: "{{ monitoring_git_sync_current.status == 200 }}"
+  ansible.builtin.uri:
+    url: >-
+      {{ monitoring_grafana_git_sync_api
+      ~ (('/' ~ monitoring_grafana_git_sync_name) if monitoring_git_sync_exists else '') }}
+    method: "{{ 'PUT' if monitoring_git_sync_exists else 'POST' }}"
+    url_username: "{{ monitoring_grafana_admin_user }}"
+    url_password: "{{ vault_monitoring_grafana_admin_password }}"
+    force_basic_auth: true
+    headers:
+      Host: "{{ monitoring_domain }}"
+    body_format: json
+    body:
+      apiVersion: provisioning.grafana.app/v1beta1
+      kind: Repository
+      metadata: >-
+        {{ {'name': monitoring_grafana_git_sync_name, 'namespace': 'default'}
+        | combine({'resourceVersion': monitoring_git_sync_current.json.metadata.resourceVersion}
+        if monitoring_git_sync_exists else {}) }}
+      spec: "{{ monitoring_grafana_git_sync_spec }}"
+    status_code: [200, 201]
+  register: monitoring_git_sync_saved
+  changed_when: true
+  no_log: true
+  when: >-
+    monitoring_git_sync_current.status == 404
+    or monitoring_git_sync_current.json.spec != monitoring_grafana_git_sync_spec
+
+- name: Monitoring | Wait for the first dashboard sync
+  ansible.builtin.uri:
+    url: "{{ monitoring_grafana_git_sync_api }}/{{ monitoring_grafana_git_sync_name }}"
+    url_username: "{{ monitoring_grafana_admin_user }}"
+    url_password: "{{ vault_monitoring_grafana_admin_password }}"
+    force_basic_auth: true
+    headers:
+      Host: "{{ monitoring_domain }}"
+  register: monitoring_git_sync_state
+  until: monitoring_git_sync_state.json.status.sync.state | default('') == 'success'
+  retries: 30
+  delay: 4
+  no_log: true
+  when: monitoring_git_sync_current.status == 404

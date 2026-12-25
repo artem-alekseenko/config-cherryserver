@@ -3,6 +3,10 @@
   ansible.builtin.import_tasks: preflight.yml
   when: monitoring_enabled | bool
 
+- name: Monitoring | Check Git Sync access
+  ansible.builtin.import_tasks: git-sync-preflight.yml
+  when: monitoring_enabled | bool
+
 - name: Monitoring | Ensure directories exist
   ansible.builtin.import_tasks: directories.yml
   when: monitoring_enabled | bool
@@ -41,3 +45,9 @@
 - name: Monitoring | Manage monitoring compose stack
   ansible.builtin.import_tasks: compose.yml
   when: monitoring_enabled | bool
+
+- name: Monitoring | Connect dashboards through Git Sync
+  ansible.builtin.import_tasks: git-sync.yml
+  when:
+    - monitoring_enabled | bool
+    - not ansible_check_mode
