@@ -1,0 +1,32 @@
+---
+# The script restarts mail only when the configuration or mailbox list changed.
+# Passwords go through stdin and are used only for mailboxes that do not exist.
+- name: Mail | Apply configuration and start the server
+  ansible.builtin.command:
+    argv:
+      - python3
+      - "{{ mail_root }}/bin/mail-apply.py"
+      - "{{ mail_root }}"
+      - "{{ mail_recovery_port | string }}"
+    stdin: >-
+      {{ {'domain': mail_domain,
+          'accounts': mail_account_inputs} | to_json }}
+  vars:
+    mail_account_inputs: >-
+      {%- set result = [] -%}
+      {%- for account in mail_accounts -%}
+      {%- set _ = result.append({'name': account.name,
+            'description': account.description | default(''),
+            'password': vault_mail_account_passwords[account.name]}) -%}
+      {%- endfor -%}
+      {{ result }}
+  register: mail_apply
+  changed_when: "'changed' in mail_apply.stdout_lines"
+  failed_when: false
+  no_log: true
+
+# Separate task: the command above hides its passwords together with its errors.
+- name: Mail | Require a successful configuration
+  ansible.builtin.assert:
+    that: mail_apply.rc | default(0) == 0
+    fail_msg: "{{ mail_apply.stderr | default('') }}"

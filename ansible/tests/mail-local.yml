@@ -1,0 +1,38 @@
+---
+# Runs the server part of the mail role against local Docker, without root,
+# nginx, Certbot or the production inventory. Used by test_mail_integration.py.
+- name: Run the mail role locally
+  hosts: localhost
+  become: false
+  gather_facts: false
+  vars_files:
+    - ../roles/mail/defaults/main.yml
+    - ../inventory/production/group_vars/web/mail.yml
+  tasks:
+    - name: Check settings
+      ansible.builtin.include_role:
+        name: mail
+        tasks_from: preflight
+
+    - name: Prepare files
+      ansible.builtin.include_role:
+        name: mail
+        tasks_from: files
+
+    - name: Render the certificate hook
+      ansible.builtin.template:
+        src: ../roles/mail/templates/tls-sync.sh.j2
+        dest: "{{ mail_test_hook }}"
+        mode: "0755"
+
+    - name: Copy the certificate
+      ansible.builtin.command:
+        argv: ["{{ mail_test_hook }}"]
+      register: mail_tls_sync
+      changed_when: "'updated' in mail_tls_sync.stdout"
+
+    - name: Start and configure the server
+      ansible.builtin.include_role:
+        name: mail
+        tasks_from: service
+      when: not mail_restore | bool

@@ -1,0 +1,67 @@
+---
+- name: Mail | Ensure directories exist
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner | default(mail_owner) }}"
+    group: "{{ item.group | default(mail_group) }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - {path: "{{ mail_root }}", mode: "0755"}
+    - {path: "{{ mail_root }}/bin", mode: "0755"}
+    - {path: "{{ mail_root }}/etc", mode: "0755"}
+    - {path: "{{ mail_root }}/secrets", mode: "0700"}
+    - {path: "{{ mail_root }}/data", mode: "0700", owner: "{{ mail_container_uid }}", group: "{{ mail_container_gid }}"}
+    - {path: "{{ mail_root }}/tls", mode: "0700", owner: "{{ mail_container_uid }}", group: "{{ mail_container_gid }}"}
+  loop_control:
+    label: "{{ item.path }}"
+
+- name: Mail | Download the pinned configuration client
+  ansible.builtin.get_url:
+    url: "{{ mail_cli_url }}"
+    dest: "{{ mail_root }}/bin/stalwart-cli-{{ mail_cli_version }}.tar.xz"
+    checksum: "sha256:{{ mail_cli_sha256 }}"
+    owner: "{{ mail_owner }}"
+    group: "{{ mail_group }}"
+    mode: "0644"
+
+- name: Mail | Unpack the configuration client
+  ansible.builtin.unarchive:
+    src: "{{ mail_root }}/bin/stalwart-cli-{{ mail_cli_version }}.tar.xz"
+    dest: "{{ mail_root }}/bin"
+    remote_src: true
+    owner: "{{ mail_owner }}"
+    group: "{{ mail_group }}"
+    extra_opts: [--strip-components=1, --wildcards, "*/stalwart-cli"]
+  when: not ansible_check_mode
+
+- name: Mail | Install the configuration script
+  ansible.builtin.copy:
+    src: mail-apply.py
+    dest: "{{ mail_root }}/bin/mail-apply.py"
+    owner: "{{ mail_owner }}"
+    group: "{{ mail_group }}"
+    mode: "0755"
+
+- name: Mail | Render server configuration
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "{{ mail_root }}/{{ item.dest }}"
+    owner: "{{ mail_owner }}"
+    group: "{{ mail_group }}"
+    mode: "0644"
+  loop:
+    - {src: compose.yml.j2, dest: compose.yml}
+    - {src: config.json.j2, dest: etc/config.json}
+    - {src: plan.ndjson.j2, dest: plan.ndjson}
+  loop_control:
+    label: "{{ item.dest }}"
+
+- name: Mail | Render the secret environment
+  ansible.builtin.template:
+    src: mail.env.j2
+    dest: "{{ mail_root }}/secrets/mail.env"
+    owner: "{{ mail_owner }}"
+    group: "{{ mail_group }}"
+    mode: "0600"
+  no_log: true

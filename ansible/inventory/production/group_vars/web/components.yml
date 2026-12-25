@@ -7,6 +7,8 @@ site_manage_last: true
 site_manage_lewo: true
 site_manage_certificates: true
 site_manage_monitoring: true
+# Requires the mail secrets, bucket and DNS records from docs/mail-stalwart.md.
+site_manage_mail: true
 
 # Selecting Lewo does not authorize application deployment. Its independent
 # lewo_deployment_enabled / lewo_release_approved gates stay in lewo.yml.

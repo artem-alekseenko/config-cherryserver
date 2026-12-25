@@ -1,0 +1,28 @@
+---
+- name: Mail | Render the nginx site
+  ansible.builtin.template:
+    src: nginx-mail.conf.j2
+    dest: "/etc/nginx/sites-available/{{ mail_hostname }}.conf"
+    owner: root
+    group: root
+    mode: "0644"
+  register: mail_nginx_site
+
+- name: Mail | Enable the nginx site
+  ansible.builtin.file:
+    src: "/etc/nginx/sites-available/{{ mail_hostname }}.conf"
+    dest: "/etc/nginx/sites-enabled/{{ mail_hostname }}.conf"
+    state: link
+    force: "{{ ansible_check_mode }}"
+  register: mail_nginx_link
+
+- name: Mail | Validate nginx
+  ansible.builtin.command:
+    argv: [nginx, -t]
+  changed_when: false
+
+- name: Mail | Reload nginx
+  ansible.builtin.service:
+    name: nginx
+    state: reloaded
+  when: mail_nginx_site is changed or mail_nginx_link is changed

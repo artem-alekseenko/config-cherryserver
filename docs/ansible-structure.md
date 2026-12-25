@@ -16,6 +16,7 @@ cherryserver_01 --diff`: [ручное применение](manual-apply.md).
 | `last.yml` | Прокси last.international и существующие каталоги приложения |
 | `certificates.yml` | Общие настройки ACME и все существующие certificate lineages |
 | `monitoring.yml` | Мониторинг, образы контейнеров и проверенные выражения Lewo |
+| `mail.yml` | Почта `lewo.app`: ящики, образ Stalwart и bucket бэкапов |
 | `lewo.yml` | Приложение Lewo, образы, ограничения и резервное копирование |
 
 Ansible автоматически загружает все эти файлы для хостов группы `web`.
@@ -37,6 +38,7 @@ site_manage_last: true
 site_manage_lewo: true
 site_manage_certificates: true
 site_manage_monitoring: true
+site_manage_mail: true
 ```
 
 Все значения по умолчанию — `true`, что сохраняет прежний состав настройки.
@@ -52,6 +54,7 @@ site_manage_monitoring: true
 | `site_manage_lewo` | Существующую роль приложения Lewo с прежними release gates; также выбирает два сертификата Lewo |
 | `site_manage_certificates` | Certbot для сертификатов выбранных владельцев |
 | `site_manage_monitoring` | Мониторинг, его Grafana vhost и настройки экспортёров |
+| `site_manage_mail` | Почтовый сервер, его vhost и собственный сертификат `mail.lewo.app` ([план](mail-stalwart.md)) |
 
 `false` означает пропуск настройки в этом запуске. Он не останавливает сервисы,
 не удаляет конфиги, сертификаты, контейнеры или данные и не закрывает ранее
@@ -228,7 +231,8 @@ Lewo или мониторинга и не выпускает их отдель�
 upstream — `127.0.0.1:4000`.
 
 `lewo_deployment_enabled`, release/rollback approval и все ограничения Lewo
-сохранены. Почтовый сервер не добавлен.
+сохранены. Почта настраивается отдельной
+ролью `mail`; на время восстановления её отключает `site_manage_mail: false`.
 
 Отдельный плейбук Lewo для подготовленного сервера:
 

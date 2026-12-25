@@ -78,7 +78,7 @@ class PlaybookCompositionTests(AnsiblePlaybookTests):
         self.assertEqual(
             self.role_order("site.yml"),
             # --list-tasks also lists the conditional directory/service branches.
-            ["lewo_site"] + PREPARE_ROLES + ["app_dirs", "nginx", "last_site", "certbot", "lewo_app", "monitoring", "unattended_upgrades"],
+            ["lewo_site"] + PREPARE_ROLES + ["app_dirs", "nginx", "last_site", "certbot", "lewo_app", "mail", "monitoring", "unattended_upgrades"],
         )
 
     def test_bootstrap_keeps_http_certificate_order(self):
@@ -91,6 +91,9 @@ class PlaybookCompositionTests(AnsiblePlaybookTests):
         self.assertEqual(
             self.role_order("platform.yml"), PREPARE_ROLES + ["unattended_upgrades"],
         )
+
+    def test_standalone_mail_does_not_reconfigure_other_components(self):
+        self.assertEqual(self.role_order("mail.yml"), ["mail"])
 
     def test_standalone_monitoring_does_not_reconfigure_nginx_or_sites(self):
         self.assertEqual(self.role_order("monitoring.yml"), ["monitoring"])

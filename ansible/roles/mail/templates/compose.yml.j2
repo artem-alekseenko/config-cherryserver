@@ -1,0 +1,53 @@
+---
+name: {{ mail_compose_project }}
+
+x-stalwart: &stalwart
+  image: {{ mail_image }}
+  hostname: {{ mail_hostname }}
+  user: "{{ mail_container_uid }}:{{ mail_container_gid }}"
+  init: true
+  mem_limit: {{ mail_memory_limit }}
+  stop_grace_period: 60s
+  # The image checks every 30s; probe often at start to keep restarts short.
+  healthcheck:
+    start_period: 60s
+    start_interval: 1s
+  security_opt:
+    - no-new-privileges:true
+  env_file:
+    - {{ mail_root }}/secrets/mail.env
+  volumes:
+    - {{ mail_root }}/etc:/etc/stalwart:ro
+    - {{ mail_root }}/data:/var/lib/stalwart
+    - {{ mail_root }}/tls:/tls:ro
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: "5"
+
+services:
+  stalwart:
+    <<: *stalwart
+    container_name: {{ mail_container_name }}
+    restart: unless-stopped
+    environment:
+      STALWART_PUBLIC_URL: https://{{ mail_hostname }}
+      STALWART_HEALTHCHECK_URL: http://127.0.0.1:8080/healthz/live
+    ports:
+{% for port in mail_published_ports %}
+      - "{{ port }}"
+{% endfor %}
+      - "127.0.0.1:{{ mail_http_port }}:8080"
+
+  # Started only by mail-apply.py while the server above is stopped.
+  recovery:
+    <<: *stalwart
+    profiles: [recovery]
+    restart: "no"
+    environment:
+      STALWART_RECOVERY_MODE: "1"
+      STALWART_RECOVERY_ADMIN: "admin:${MAIL_RECOVERY_PASSWORD:-}"
+      STALWART_HEALTHCHECK_URL: http://127.0.0.1:8080/healthz/live
+    ports:
+      - "127.0.0.1:{{ mail_recovery_port }}:8080"

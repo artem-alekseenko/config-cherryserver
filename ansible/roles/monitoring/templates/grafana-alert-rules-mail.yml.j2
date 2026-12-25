@@ -1,0 +1,14 @@
+{% from 'grafana-rule-macro.j2' import grafana_rule %}
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: mail-production
+    folder: {{ monitoring_alerting_folder_name }}
+    interval: 1m
+    rules:
+{# A missing metric also alerts, so a healthy state must evaluate to 0. #}
+{{ grafana_rule('mail', 'backup_missed', 'MailBackupMissed', 'time() - max(mail_backup_last_success_unixtime) > bool 93600', '10m', 'No completed mail backup for more than 26h. B2 deletes copies after 30 days.') }}
+{{ grafana_rule('mail', 'port_down', 'MailPortDown', 'min(probe_success{job=~"mail_smtp|mail_tls"}) < bool 1', '5m', 'Mail port 25, 465, or 993 does not answer correctly.') }}
+{{ grafana_rule('mail', 'certificate_expiry', 'MailCertificateExpiry', 'min(probe_ssl_earliest_cert_expiry{job="mail_tls"}) - time() < bool 1209600', '15m', 'The certificate served by the mail server expires in less than 14 days.') }}
+{{ grafana_rule('mail', 'memory_high', 'MailMemoryHigh', 'max(container_memory_working_set_bytes{name="stalwart"} / container_spec_memory_limit_bytes{name="stalwart"}) > bool 0.8', '15m', 'The mail server uses more than 80% of its memory limit.') }}

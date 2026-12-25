@@ -1,0 +1,46 @@
+---
+- name: Mail | Check the certificate before publishing the site
+  ansible.builtin.stat:
+    path: "{{ mail_certificate_dir }}/fullchain.pem"
+  register: mail_certificate_stat
+
+- name: Mail | Publish the site, over HTTP only until a certificate exists
+  ansible.builtin.include_tasks: vhost.yml
+
+- name: Mail | Manage only the mail certificate lineage
+  ansible.builtin.include_role:
+    name: certbot
+  vars:
+    certbot_certificates:
+      - cert_name: "{{ mail_hostname }}"
+        domains: ["{{ mail_hostname }}"]
+        issuance_enabled: true
+  when: mail_manage_certificate | bool
+
+- name: Mail | Check the certificate after issuance
+  ansible.builtin.stat:
+    path: "{{ mail_certificate_dir }}/fullchain.pem"
+  register: mail_certificate_stat
+
+- name: Mail | Require the certificate before starting the server
+  ansible.builtin.assert:
+    that: mail_certificate_stat.stat.exists
+    fail_msg: "No certificate for {{ mail_hostname }}. Check its DNS A record and port 80."
+  when: not ansible_check_mode
+
+- name: Mail | Publish the site over HTTPS
+  ansible.builtin.include_tasks: vhost.yml
+
+- name: Mail | Install the certificate renewal hook
+  ansible.builtin.template:
+    src: tls-sync.sh.j2
+    dest: /etc/letsencrypt/renewal-hooks/deploy/mail-stalwart
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Mail | Copy the certificate for the container user
+  ansible.builtin.command:
+    argv: [/etc/letsencrypt/renewal-hooks/deploy/mail-stalwart]
+  register: mail_tls_sync
+  changed_when: "'updated' in mail_tls_sync.stdout"

@@ -1,0 +1,38 @@
+{% macro grafana_rule(component, uid, title, expression, duration, summary) %}
+      - uid: "{{ component }}_{{ uid }}"
+        title: {{ title }}
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange: {from: 86400, to: 0}
+            datasourceUid: prometheus
+            model:
+              editorMode: code
+              expr: '{{ expression | replace("'", "''") }}'
+              instant: true
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: A
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator: {params: [0], type: gt}
+                  operator: {type: and}
+                  query: {params: [B]}
+                  reducer: {params: [], type: last}
+                  type: query
+              datasource: {type: __expr__, uid: __expr__}
+              expression: A
+              refId: B
+              type: threshold
+        noDataState: Alerting
+        execErrState: Alerting
+        for: {{ duration }}
+        annotations:
+          summary: {{ summary }}
+        labels:
+          severity: critical
+          component: {{ component }}
+        isPaused: false
+{% endmacro %}

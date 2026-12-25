@@ -1,0 +1,24 @@
+---
+# Mail for lewo.app. site.yml skips it until site_manage_mail is true.
+mail_domain: lewo.app
+
+# Separate mailboxes. The role only adds missing ones: removing an entry does
+# not delete mail, and later password changes made by the owner are preserved.
+mail_accounts:
+  - name: info
+    description: Lewo
+  - name: support
+    description: Lewo Support
+  - name: postmaster
+    description: Lewo Postmaster
+  - name: abuse
+    description: Lewo Abuse
+
+mail_image: stalwartlabs/stalwart:v1.3.2@sha256:387e8b7a1ff8b51356c67b7f9df2e4832d6f9015ed17237324a5d0207619028a
+mail_cli_version: 2.0.2
+mail_cli_sha256: 71027ee7205085bb88994668fba018866de0620a4185ae758ef25ef405d694d5
+
+# The bucket and its keys are separate from Lewo. The bucket expires old copies.
+mail_backup_s3_endpoint: https://s3.eu-central-003.backblazeb2.com
+mail_backup_s3_region: eu-central-003
+mail_backup_s3_bucket: cherry-mail-backups
