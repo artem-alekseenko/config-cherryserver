@@ -4,10 +4,10 @@
 |---|---|---|
 | TLS proxy | host nginx | existing nginx.org mainline policy; exact installed package recorded by Ansible |
 | database/client | PostgreSQL | `19.0` at the reviewed immutable digest |
-| OTLP | OpenTelemetry Collector Contrib | `0.166.0` at the registry manifest digest; production config contains no debug exporter |
-| JSON logs | Grafana Alloy | `1.22.0` at the registry manifest digest |
+| OTLP | OpenTelemetry Collector Contrib | `0.167.0` at the registry manifest digest; production config contains no debug exporter |
+| JSON logs | Grafana Alloy | `1.23.0` at the registry manifest digest |
 | log store | Grafana Loki | `3.7.11`; S3-compatible storage; registry manifest digest |
-| trace store | Grafana Tempo | `3.1.1`; S3-compatible storage; registry manifest digest |
+| trace store | Grafana Tempo | `3.1.2`; S3-compatible storage; registry manifest digest |
 | metrics/UI | existing Prometheus/Grafana | preserved in the monitoring role |
 | object transfer | MinIO Client | `RELEASE.2025-08-13T08-35-41Z` built from `images/lewo-minio-client` with `jq`; GHCR digest pinned in inventory |
 

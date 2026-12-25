@@ -100,10 +100,10 @@ lewo_csp_frame_sources:
 
 # Lewo production topology. Public image digests are the registry manifest
 # lists for these tags.
-lewo_postgres_image: postgres:19.0@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
-lewo_otel_collector_image: otel/opentelemetry-collector-contrib:0.166.0@sha256:3e18fe04181de50bdd72e23ad4a4d6214b54351e63d496f1c58127cc4541ad7f
-lewo_alloy_image: grafana/alloy:v1.22.0@sha256:9acc2529bc1edb7f5b2bd801dd8334ebc80c158e3a9e5526ecd7c9a273d43189
+lewo_postgres_image: postgres:19.0@sha256:a3b48114862b375a73475637947e96ac529f8833eb805f85e9b3c7257e5f03e8
+lewo_otel_collector_image: otel/opentelemetry-collector-contrib:0.167.0@sha256:f563e1c93442c64c14b6922c9ec92ef611b74af509987e17014e685d64f2b8d0
+lewo_alloy_image: grafana/alloy:v1.23.0@sha256:b209f37fad4426ba7ce4bc9911a5b4db3d369502543558845c7d3699fd48fb74
 lewo_loki_image: grafana/loki:3.7.11@sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e
-lewo_tempo_image: grafana/tempo:3.1.1@sha256:64e2fbd56d9c2b3412a4b430a58ea59e91a670b1e75f920a0c702213ad145044
+lewo_tempo_image: grafana/tempo:3.1.2@sha256:9864b014568ad47fb5e8aab0a7b177c93fd4c0de73d80b2d7375a17cf0b0a731
 # Built from images/lewo-minio-client; upstream minio/mc images are not pullable.
 lewo_minio_client_image: ghcr.io/artem-alekseenko/lewo-minio-client:RELEASE.2025-08-13T08-35-41Z@sha256:649f3828841398caa0ffb7d7e52699d6f723985bc7d70980fb246220995b1b71
