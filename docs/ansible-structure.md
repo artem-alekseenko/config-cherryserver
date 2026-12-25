@@ -38,10 +38,10 @@ site_manage_last: true
 site_manage_lewo: true
 site_manage_certificates: true
 site_manage_monitoring: true
-site_manage_mail: false
+site_manage_mail: true
 ```
 
-Все значения, кроме `site_manage_mail`, по умолчанию — `true`, что сохраняет прежний состав настройки.
+Все значения по умолчанию — `true`, что сохраняет прежний состав настройки.
 `site_manage_lewo: true` выбирает компонент Lewo с его сертификатами и
 проверками, но не выпускает приложение: в `lewo.yml` inventory
 `lewo_deployment_enabled: true` и `lewo_release_approved: false`, поэтому
@@ -232,7 +232,7 @@ upstream — `127.0.0.1:4000`.
 
 `lewo_deployment_enabled`, release/rollback approval и все ограничения Lewo
 сохранены. Почта настраивается отдельной
-ролью `mail` и по умолчанию выключена.
+ролью `mail`; на время восстановления её отключает `site_manage_mail: false`.
 
 Отдельный плейбук Lewo для подготовленного сервера:
 
