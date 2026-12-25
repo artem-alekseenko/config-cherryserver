@@ -1,4 +1,4 @@
-{% macro grafana_rule(component, uid, title, expression, duration, summary) %}
+{% macro grafana_rule(component, uid, title, expression, duration, summary, severity='critical', no_data='Alerting') %}
       - uid: "{{ component }}_{{ uid }}"
         title: {{ title }}
         condition: B
@@ -26,13 +26,13 @@
               expression: A
               refId: B
               type: threshold
-        noDataState: Alerting
+        noDataState: {{ no_data }}
         execErrState: Alerting
         for: {{ duration }}
         annotations:
           summary: {{ summary }}
         labels:
-          severity: critical
+          severity: {{ severity }}
           component: {{ component }}
         isPaused: false
 {% endmacro %}

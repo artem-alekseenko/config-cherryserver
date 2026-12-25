@@ -39,8 +39,11 @@ scrape_configs:
         # Override only this target's module, keeping job/instance labels stable.
         labels:
           __param_module: http_homepage
+          probe: homepage
       - targets:
           - "{{ monitoring_public_healthcheck_url }}"
+        labels:
+          probe: healthz
     relabel_configs:
       - source_labels: [__address__]
         target_label: __param_target
@@ -70,6 +73,20 @@ scrape_configs:
       module: [lewo_ready]
     static_configs:
       - targets: ["{{ monitoring_lewo_ready_url }}"]
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: "{{ monitoring_blackbox_exporter_container_name }}:{{ monitoring_blackbox_exporter_port }}"
+
+  - job_name: lewo_test_ready
+    metrics_path: /probe
+    params:
+      module: [lewo_ready]
+    static_configs:
+      - targets: ["{{ monitoring_lewo_test_ready_url }}"]
     relabel_configs:
       - source_labels: [__address__]
         target_label: __param_target

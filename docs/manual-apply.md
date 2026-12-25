@@ -106,3 +106,19 @@ Lewo развёрнут. Для обычного обновления конфи
 не фильтруется переключателями `site_manage_*`.
 
 Подробности компонентов и порядка установки: [структура Ansible](ansible-structure.md).
+
+## Алерты и дашборды
+
+Правила алертов хранятся в роли `monitoring`:
+
+| Файл в `templates` | Что проверяет |
+|---|---|
+| `grafana-alert-rules.j2` | Сайт, экспортёры, корневой диск, сертификаты сайтов |
+| `grafana-alert-rules-host.yml.j2` | Рост занятого места, память, OOM, перезагрузку, частые перезапуски контейнеров |
+| `grafana-alert-rules-lewo.yml.j2` | Lewo, Loki, Tempo, ошибки B2, бэкапы, стенд `test.lewo.app` |
+| `grafana-alert-rules-mail.yml.j2` | Почту |
+
+Пороги заданы в `roles/monitoring/defaults/main.yml` переменными `monitoring_alert_*`.
+
+Prometheus и Grafana работают на том же сервере. Если сервер недоступен целиком,
+алерт не придёт.

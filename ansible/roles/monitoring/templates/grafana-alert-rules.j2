@@ -185,14 +185,14 @@ groups:
               expr: >-
                 (
                   min(
-                    (probe_ssl_earliest_cert_expiry{job="blackbox_http_2xx"} - time()) / 86400
+                    (probe_ssl_earliest_cert_expiry{job=~"blackbox_http_2xx|lewo_live|lewo_ready|lewo_test_ready"} - time()) / 86400
                   )
                   < bool {{ monitoring_alert_tls_warning_days }}
                 )
                 *
                 (
                   min(
-                    (probe_ssl_earliest_cert_expiry{job="blackbox_http_2xx"} - time()) / 86400
+                    (probe_ssl_earliest_cert_expiry{job=~"blackbox_http_2xx|lewo_live|lewo_ready|lewo_test_ready"} - time()) / 86400
                   )
                   >= bool {{ monitoring_alert_tls_critical_days }}
                 )
@@ -232,7 +232,7 @@ groups:
         for: {{ monitoring_alert_tls_for }}
         annotations:
           summary: TLS certificate expires soon
-          description: TLS certificate lifetime is below {{ monitoring_alert_tls_warning_days }} days.
+          description: A last.international or lewo.app certificate lifetime is below {{ monitoring_alert_tls_warning_days }} days.
         labels:
           severity: warning
           component: tls
@@ -252,7 +252,7 @@ groups:
               editorMode: code
               expr: >-
                 min(
-                  (probe_ssl_earliest_cert_expiry{job="blackbox_http_2xx"} - time()) / 86400
+                  (probe_ssl_earliest_cert_expiry{job=~"blackbox_http_2xx|lewo_live|lewo_ready|lewo_test_ready"} - time()) / 86400
                 )
                 < bool {{ monitoring_alert_tls_critical_days }}
               instant: true
@@ -291,7 +291,7 @@ groups:
         for: {{ monitoring_alert_tls_for }}
         annotations:
           summary: TLS certificate expiry is critical
-          description: TLS certificate lifetime is below {{ monitoring_alert_tls_critical_days }} days.
+          description: A last.international or lewo.app certificate lifetime is below {{ monitoring_alert_tls_critical_days }} days.
         labels:
           severity: critical
           component: tls
