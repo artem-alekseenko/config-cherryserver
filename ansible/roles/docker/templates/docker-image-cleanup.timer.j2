@@ -1,0 +1,9 @@
+[Unit]
+Description=Check for unused Docker images every week
+
+[Timer]
+OnCalendar={{ docker_image_cleanup_schedule }}
+Persistent=true
+
+[Install]
+WantedBy=timers.target

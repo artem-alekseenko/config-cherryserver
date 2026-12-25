@@ -1,0 +1,9 @@
+[Unit]
+Description=Remove Docker images unused for {{ docker_image_cleanup_days }} days
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+StateDirectory=docker-image-cleanup
+ExecStart=/usr/local/sbin/docker-image-cleanup --days {{ docker_image_cleanup_days }} --state /var/lib/docker-image-cleanup/unused.json --release-dir {{ docker_image_cleanup_release_dir }} {{ docker_image_cleanup_keep_repositories | map('regex_replace', '^', '--keep-repository ') | join(' ') }}
