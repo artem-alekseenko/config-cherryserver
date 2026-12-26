@@ -73,3 +73,9 @@
 - name: SSH hardening | Apply pending service configuration changes
   ansible.builtin.meta: flush_handlers
   when: ssh_hardening_enabled | bool
+
+- name: SSH hardening | Export Fail2ban metrics
+  ansible.builtin.import_tasks: fail2ban-metrics.yml
+  when:
+    - ssh_hardening_enabled | bool
+    - ssh_hardening_fail2ban_enabled | bool

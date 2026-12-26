@@ -1,0 +1,9 @@
+[Unit]
+Description=Export Fail2ban counters for Prometheus
+After=fail2ban.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/fail2ban-metrics {{ ssh_hardening_fail2ban_metrics_dir }}/fail2ban.prom
+# Keep the start and finish messages of every run out of the journal.
+LogLevelMax=notice

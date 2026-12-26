@@ -65,3 +65,4 @@ ssh_hardening_fail2ban_findtime: 1h
 ssh_hardening_fail2ban_bantime: 1h
 ssh_hardening_fail2ban_bantime_increment: true
 ssh_hardening_fail2ban_bantime_maxtime: 1w
+ssh_hardening_fail2ban_metrics_dir: /var/lib/node_exporter/textfile_collector
