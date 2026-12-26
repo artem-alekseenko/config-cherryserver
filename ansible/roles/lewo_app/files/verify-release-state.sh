@@ -26,9 +26,9 @@ if [ "${catalogue}" != "${expected}" ]; then
   exit 1
 fi
 
-variants="$(psql -v ON_ERROR_STOP=1 -Atc "SELECT count(*) || ':' || count(*) FILTER (WHERE bcp47_tag='fr') || ':' || count(*) FILTER (WHERE bcp47_tag='it') FROM language_profile.language_option_revisions WHERE catalogue_version=${LEWO_EXPECTED_CATALOGUE_VERSION}")"
+variants="$(psql -v ON_ERROR_STOP=1 -Atc "SELECT count(*) || ':' || count(*) FILTER (WHERE bcp47_tag='ru') || ':' || count(*) FILTER (WHERE bcp47_tag='sr-Latn') FROM language_profile.language_option_revisions WHERE catalogue_version=${LEWO_EXPECTED_CATALOGUE_VERSION}")"
 if [ "${variants}" != "${LEWO_EXPECTED_CATALOGUE_VARIANT_COUNT}:1:1" ]; then
-  echo 'release-state: catalogue must contain 14 variants including fr and it' >&2
+  echo 'release-state: catalogue must contain the reviewed number of variants including ru and sr-Latn' >&2
   exit 1
 fi
 

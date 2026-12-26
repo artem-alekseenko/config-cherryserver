@@ -25,9 +25,9 @@ lewo_database_max_connections: 25
 lewo_min_available_memory_mb: 512
 lewo_min_available_root_bytes: 10737418240
 lewo_app_image: "registry/name@sha256:<64-lowercase-hex>"
-lewo_catalogue_version: 1
-lewo_catalogue_digest: 600bd8935c75057b72be7cc41d62a959018cf3a2a1f9d0f42e0d350cc7fc9d08
-lewo_catalogue_variant_count: 14
+lewo_catalogue_version: 2
+lewo_catalogue_digest: 247776e6fa7d11466b9657c7a2db66b0b9c57e394233ae6f12400b4dfbb92757
+lewo_catalogue_variant_count: 5
 lewo_product_mode: guided-only
 lewo_vocabulary_enabled: false
 lewo_experiment_status: draft

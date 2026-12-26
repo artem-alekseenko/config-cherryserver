@@ -11,7 +11,7 @@ certificate sites.
 | identity | canonical origin `https://lewo.app`, redirect-only `www.lewo.app`, separate test name `test.lewo.app`, Firebase Authorized domain `lewo.app`, Google and email/password enabled, Email Link disabled, Firebase project `lewo-prod` |
 | certificates | `last.international` also covers `www` and Grafana; `lewo.app` covers `lewo.app` and `www.lewo.app`; `test.lewo.app` is a separate lineage. Standalone nginx presents the Lewo certificates: apex and `test.lewo.app` answer `503`, `www.lewo.app` redirects to `https://lewo.app` |
 | release | one replica; immutable app image; guided-only; experiment `draft` |
-| catalogue | version `1`, digest `600bd8935c75057b72be7cc41d62a959018cf3a2a1f9d0f42e0d350cc7fc9d08`, exactly 14 variants including `fr` and `it` |
+| catalogue | version `2`, digest `247776e6fa7d11466b9657c7a2db66b0b9c57e394233ae6f12400b4dfbb92757`, exactly 5 variants including `ru` and `sr-Latn` |
 | database | PostgreSQL 19.0, separate least-privilege `account_policy`, identity, profile and onboarding runtime URLs, publisher and migration credentials, max pool 25 |
 | topology | `/srv/apps/lewo`, loopback `18080`, network `172.20.0.0/24`, gateway/trusted peer `172.20.0.1` |
 | lifecycle | logs 60d, traces 14d, analytics 90d, audit 365d, active deletion 30d, backups ≤90d, non-rebinding 180d, prior contract 180d, ScreenDocument cache 24h, operation 7d |

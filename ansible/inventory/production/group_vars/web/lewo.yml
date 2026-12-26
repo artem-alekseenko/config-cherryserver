@@ -32,9 +32,9 @@ lewo_app_image: ghcr.io/artem-alekseenko/lewo@sha256:ad2267b91982c3efecd14a48299
 lewo_image_scan_status: passed
 lewo_sbom_sha256: b750542941a8aeb1357604fc756c7d58a22a96fcb802052ba43317ca0912f635
 lewo_registry_server: ghcr.io
-lewo_catalogue_version: 1
-lewo_catalogue_digest: 600bd8935c75057b72be7cc41d62a959018cf3a2a1f9d0f42e0d350cc7fc9d08
-lewo_catalogue_variant_count: 14
+lewo_catalogue_version: 2
+lewo_catalogue_digest: 247776e6fa7d11466b9657c7a2db66b0b9c57e394233ae6f12400b4dfbb92757
+lewo_catalogue_variant_count: 5
 lewo_product_mode: guided-only
 # Requires an active dictionary version in the production database.
 lewo_vocabulary_enabled: true
