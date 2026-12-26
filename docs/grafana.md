@@ -19,6 +19,7 @@ Loki, Tempo, Alloy и OpenTelemetry Collector входят в стек Lewo, и�
 | Алерты сайта, сервера, Lewo и почты | Есть | Работают |
 | Метки `probe` и проба `test.lewo.app` | Есть | Работают |
 | Git Sync | Настроен в роли `monitoring` | Работает |
+| Дашборд, метрики и алерт Fail2ban | Есть | Нужны слияние и apply |
 
 ## Источники данных
 
@@ -32,7 +33,7 @@ Loki, Tempo, Alloy и OpenTelemetry Collector входят в стек Lewo, и�
 
 ## Дашборды
 
-Все семь дашбордов лежат в публичном репозитории
+Все восемь дашбордов лежат в публичном репозитории
 [grafana-cherryserver](https://github.com/artem-alekseenko/grafana-cherryserver)
 в формате Git Sync. Токены и адреса сайтов туда не добавляйте.
 
@@ -45,6 +46,7 @@ Loki, Tempo, Alloy и OpenTelemetry Collector входят в стек Lewo, и�
 | `server-capacity` | Изменение свободного места, минимум памяти, ожидание ресурсов |
 | `telemetry-b2` | Loki, Tempo, запросы и ошибки B2 |
 | `backups-mail` | Возраст бэкапов, порты почты, сроки сертификатов |
+| `fail2ban` | Блокировки и неудачные входы по SSH |
 
 Чтобы изменить дашборд, исправьте JSON и отправьте его в `main`. Grafana заберёт
 изменения в течение 5 минут, apply не нужен. В интерфейсе дашборды лежат в папке
@@ -59,7 +61,7 @@ Loki, Tempo, Alloy и OpenTelemetry Collector входят в стек Lewo, и�
 | Файл в `templates` | Правила |
 |---|---|
 | `grafana-alert-rules.j2` | `HomepageDown`, `HealthzDown`, `TargetDown`, сертификаты сайтов (21 и 7 дней), корневой диск (80% и 90%) |
-| `grafana-alert-rules-host.yml.j2` | `HostDiskDropFast`, `HostMemoryLow`, `HostMemoryCritical`, `HostOomKill`, `HostRebooted`, `ContainerRestartLoop` |
+| `grafana-alert-rules-host.yml.j2` | `HostDiskDropFast`, `HostMemoryLow`, `HostMemoryCritical`, `HostOomKill`, `HostRebooted`, `ContainerRestartLoop`, `Fail2banDown` |
 | `grafana-alert-rules-lewo.yml.j2` | Доступность Lewo, ошибки приложения, воркеры, словарь, логи, хранилище B2, бэкапы, `TestStandDown` |
 | `grafana-alert-rules-mail.yml.j2` | Бэкап, порты, сертификат и память почты |
 
@@ -68,6 +70,15 @@ Loki, Tempo, Alloy и OpenTelemetry Collector входят в стек Lewo, и�
 
 Чтобы изменить алерт, исправьте шаблон, откройте PR и после слияния примените
 мониторинг, как описано в [manual-apply.md](manual-apply.md). Grafana перезапустится.
+
+## Fail2ban
+
+Роль `ssh_hardening` раз в минуту запускает таймер `fail2ban-metrics`. Он записывает
+счётчики всех jail в файл, который читает `node_exporter`. Сейчас есть только jail `sshd`.
+
+- IP-адресов в метриках нет. Список на сервере: `sudo fail2ban-client status sshd`.
+- После перезапуска Fail2ban счётчики начинаются заново, а действующие блокировки
+  восстанавливаются. На графике новых блокировок это выглядит как всплеск.
 
 ## Ограничения
 

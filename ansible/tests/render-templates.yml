@@ -254,6 +254,7 @@
           - HostOomKill
           - HostRebooted
           - ContainerRestartLoop
+          - Fail2banDown
         expected_lewo_titles:
           - LewoWorkerStalled
           - LewoOutboxExhausted

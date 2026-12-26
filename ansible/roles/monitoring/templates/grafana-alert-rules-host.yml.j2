@@ -16,3 +16,5 @@ groups:
 {{ grafana_rule('host', 'oom_kill', 'HostOomKill', 'increase(node_vmstat_oom_kill{job="node_exporter"}[10m]) > bool 0', '0s', 'The kernel killed a process because memory ran out.', 'critical', 'OK') }}
 {{ grafana_rule('host', 'rebooted', 'HostRebooted', 'time() - node_boot_time_seconds{job="node_exporter"} < bool 600', '0s', 'The server rebooted less than 10m ago.', 'warning', 'OK') }}
 {{ grafana_rule('host', 'container_restart_loop', 'ContainerRestartLoop', 'max by (name) (changes(container_start_time_seconds{job="cadvisor",name!=""}[15m])) > bool 2', '0s', 'A container restarted more than twice in 15m.', 'critical', 'OK') }}
+{# The file keeps its last values when the timer stops, so its age is checked too. #}
+{{ grafana_rule('host', 'fail2ban_down', 'Fail2banDown', '(min(fail2ban_up{job="node_exporter"}) < bool 1) + (time() - max(node_textfile_mtime_seconds{job="node_exporter",file=~".*fail2ban[.]prom"}) > bool 600) > bool 0', '5m', 'Fail2ban does not answer or its metrics are older than 10m. SSH password guessing may not be blocked.', 'critical', 'OK') }}
