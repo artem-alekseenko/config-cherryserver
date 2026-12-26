@@ -41,6 +41,7 @@
     vault_lewo_knowledge_password: test-knowledge-password
     vault_lewo_knowledge_import_password: test-knowledge-import-password
     vault_lewo_learning_password: test-learning-password
+    vault_lewo_preview_password: test-preview-password-0123
     vault_lewo_hmac_deleted_identity: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
     vault_lewo_hmac_operation_digest: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
     vault_lewo_hmac_event_digest: cccccccccccccccccccccccccccccccc
@@ -344,6 +345,10 @@
           - (rendered_compose | from_yaml).services['knowledge-import'].profiles == ['admin']
           - (rendered_compose | from_yaml).services.app.environment.LEWO_VOCABULARY_ENABLED == (lewo_vocabulary_enabled | string | lower)
           - "'LEWO_DATABASE_KNOWLEDGE_IMPORT_URL' not in (rendered_compose | from_yaml).services.app.environment"
+          - (rendered_compose | from_yaml).services.app.environment.LEWO_PREVIEW_LOGIN == '${LEWO_PREVIEW_LOGIN}'
+          - "'LEWO_PREVIEW_LOGIN=lewo\n' in rendered_runtime_env"
+          - "('LEWO_PREVIEW_PASSWORD_SHA256=' ~ ('test-preview-password-0123' | hash('sha256'))) in rendered_runtime_env"
+          - "'test-preview-password-0123' not in rendered_runtime_env"
           - "'lewo_knowledge_import_login' in grant_login_roles_script"
           - "'LEWO_ACCOUNT_POLICY_PASSWORD=test-account-policy-password' in rendered_runtime_env"
           - "'247776e6fa7d11466b9657c7a2db66b0b9c57e394233ae6f12400b4dfbb92757' in rendered_runtime_env"

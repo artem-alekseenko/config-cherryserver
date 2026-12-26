@@ -37,7 +37,12 @@ lewo_catalogue_digest: 247776e6fa7d11466b9657c7a2db66b0b9c57e394233ae6f12400b4df
 lewo_catalogue_variant_count: 5
 lewo_product_mode: guided-only
 # Requires an active dictionary version in the production database.
-lewo_vocabulary_enabled: true
+# Off until the dictionary is loaded into the recreated database.
+lewo_vocabulary_enabled: false
+# The site is closed by a login page until approved legal documents are
+# published. The password is vault_lewo_preview_password.
+lewo_preview_enabled: true
+lewo_preview_login: lewo
 lewo_experiment_status: draft
 
 # Single source for application, stores and backup policy.
