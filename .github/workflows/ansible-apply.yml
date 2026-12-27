@@ -44,9 +44,7 @@ jobs:
           uv python install
           uv sync --locked --no-dev
 
-          uv run --locked --no-dev ansible-galaxy collection install \
-            -r requirements.yml \
-            -p ansible/collections
+          uv run --locked --no-dev python scripts/ansible_collections.py
 
       - name: Validate required secrets
         shell: bash

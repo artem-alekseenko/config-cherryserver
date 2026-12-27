@@ -6,20 +6,18 @@ repos:
   - repo: local
     hooks:
       # Keep collections in sync before lint (same as CI).
-      - id: ansible-galaxy-collections
-        name: ansible-galaxy collections
-        entry: >-
-          bash -c 'uv run --locked ansible-galaxy collection install
-          -r requirements.yml -p ansible/collections'
+      - id: ansible-collections
+        name: Ansible collections (offline)
+        entry: uv run --locked python scripts/ansible_collections.py
         language: system
         pass_filenames: false
-        files: ^(requirements\.yml|ansible/|\.ansible-lint$)
+        files: ^(requirements\.yml|ansible/|scripts/ansible_collections\.py|\.ansible-lint$)
 
       # Use the project uv environment so ansible-lint/ansible-core
       # versions stay aligned with pyproject.toml / uv.lock.
       - id: ansible-lint
         name: ansible-lint
-        entry: bash -c 'uv run --locked ansible-lint'
+        entry: uv run --locked ansible-lint --offline
         language: system
         pass_filenames: false
         files: >-

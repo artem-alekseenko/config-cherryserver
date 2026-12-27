@@ -17,13 +17,40 @@
 
 ```bash
 uv sync --locked
-uv run --locked ansible-galaxy collection install -r requirements.yml -p ansible/collections
+uv run --locked python scripts/ansible_collections.py
 ```
 
 Проверьте выбор компонентов в
 `ansible/inventory/production/group_vars/web/components.yml` и изменения
 настроек в остальных файлах `group_vars/web/`. По умолчанию все компоненты
 выбраны; приложение Lewo остаётся выключенным отдельными release-флагами.
+
+## Обновление коллекций Ansible
+
+Обычная установка читает архивы из `ansible/archives/` и сверяет SHA-256 до
+запуска Ansible. GitHub Actions и pre-commit используют тот же скрипт. Для
+установки коллекций доступ к Galaxy не нужен.
+
+Первые три архива собраны из локальных коллекций во время сбоя Galaxy.
+Содержимое сверено с `MANIFEST.json` и `FILES.json` установленных коллекций.
+Чтобы заменить их официальными архивами, запустите команду ниже без изменения
+версий, когда Galaxy снова доступен.
+
+Для обновления измените версии в `requirements.yml`. Там же закреплена
+зависимость `community.general`. Затем выполните:
+
+```bash
+uv run --locked python scripts/ansible_collections.py --refresh
+uv run --locked ansible-lint --offline
+git diff --stat
+```
+
+Скрипт скачивает коллекции вместе с зависимостями во временный каталог и
+проверяет установку без сети. Только после этого он обновляет архивы и
+`SHA256SUMS`, удаляет устаревшие архивы и устанавливает новый комплект.
+При ошибке скачивания или проверки прежние архивы остаются на месте.
+Включите в один коммит `requirements.yml` и все изменения в
+`ansible/archives/`, включая удалённые файлы.
 
 ## Проверка и применение
 
