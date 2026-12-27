@@ -17,6 +17,7 @@ key.
 - `vault_lewo_knowledge_password` (application, dictionary lookup)
 - `vault_lewo_knowledge_import_password` (`knowledge-import` one-shot only)
 - `vault_lewo_learning_password` (application, saved words)
+- `vault_lewo_preview_password` (password of the closed preview page; the host gets only its SHA-256)
 - `vault_lewo_hmac_deleted_identity` (32–64 bytes)
 - `vault_lewo_hmac_operation_digest` (32–64 bytes, independent)
 - `vault_lewo_hmac_event_digest` (32–64 bytes, independent)

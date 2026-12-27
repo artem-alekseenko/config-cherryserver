@@ -203,6 +203,8 @@ services:
       LEWO_DATABASE_LANGUAGE_PROFILE_URL: "postgres://lewo_language_profile_login:${LEWO_LANGUAGE_PROFILE_PASSWORD}@postgres:5432/lewo"
       LEWO_DATABASE_ONBOARDING_URL: "postgres://lewo_onboarding_login:${LEWO_ONBOARDING_PASSWORD}@postgres:5432/lewo"
       LEWO_VOCABULARY_ENABLED: "{{ lewo_vocabulary_enabled | bool | lower }}"
+      LEWO_PREVIEW_LOGIN: "${LEWO_PREVIEW_LOGIN}"
+      LEWO_PREVIEW_PASSWORD_SHA256: "${LEWO_PREVIEW_PASSWORD_SHA256}"
       LEWO_DATABASE_KNOWLEDGE_URL: "postgres://lewo_knowledge_login:${LEWO_KNOWLEDGE_PASSWORD}@postgres:5432/lewo"
       LEWO_DATABASE_LEARNING_URL: "postgres://lewo_learning_login:${LEWO_LEARNING_PASSWORD}@postgres:5432/lewo"
       LEWO_DATABASE_MAX_CONNECTIONS: "{{ lewo_database_max_connections }}"

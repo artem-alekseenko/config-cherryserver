@@ -135,6 +135,18 @@
   no_log: true
   when: lewo_deployment_enabled | bool
 
+- name: Lewo | Validate the closed preview login without logging values
+  ansible.builtin.assert:
+    that:
+      - lewo_preview_login is match('^[A-Za-z0-9._-]{1,64}$')
+      - vault_lewo_preview_password | default('') is match('^[A-Za-z0-9._~-]{22,}$')
+    fail_msg: The closed preview needs a login and a random password of at least 128 bits in Vault.
+    quiet: true
+  no_log: true
+  when:
+    - lewo_deployment_enabled | bool
+    - lewo_preview_enabled | bool
+
 - name: Lewo | Verify existing release dependencies before writing files
   ansible.builtin.import_tasks: prerequisites.yml
   when: lewo_deployment_enabled | bool
