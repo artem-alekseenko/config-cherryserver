@@ -7,6 +7,7 @@ on:
       - main
     paths:
       - "ansible/**"
+      - "scripts/ansible_collections.py"
       - "scripts/lewo_release/**"
       - ".github/workflows/lewo-production-release.yml"
       - "ansible.cfg"
@@ -16,12 +17,13 @@ on:
       - "requirements.yml"
       - ".ansible-lint"
       - ".pre-commit-config.yaml"
-      - ".github/workflows/ansible-lint.yml"
+      - ".github/workflows/ansible-*.yml"
       - ".gitattributes"
       - "docs/lewo-*.md"
   pull_request:
     paths:
       - "ansible/**"
+      - "scripts/ansible_collections.py"
       - "scripts/lewo_release/**"
       - ".github/workflows/lewo-production-release.yml"
       - "ansible.cfg"
@@ -31,7 +33,7 @@ on:
       - "requirements.yml"
       - ".ansible-lint"
       - ".pre-commit-config.yaml"
-      - ".github/workflows/ansible-lint.yml"
+      - ".github/workflows/ansible-*.yml"
       - ".gitattributes"
       - "docs/lewo-*.md"
 
@@ -70,9 +72,7 @@ jobs:
           uv python install
           uv sync --locked
 
-          uv run --locked ansible-galaxy collection install \
-            -r requirements.yml \
-            -p ansible/collections
+          uv run --locked python scripts/ansible_collections.py
 
       - name: Prepare placeholder Vault password file
         shell: bash
@@ -89,7 +89,7 @@ jobs:
           set -Eeuo pipefail
 
           set +e
-          uv run --locked ansible-lint | tee ansible-lint.log
+          uv run --locked ansible-lint --offline | tee ansible-lint.log
           lint_rc=${PIPESTATUS[0]}
           set -e
 

@@ -1,3 +1,5 @@
 *.j2 text eol=lf
 *.yml text eol=lf
 *.yaml text eol=lf
+ansible/archives/*.tar.gz binary
+ansible/archives/SHA256SUMS text eol=lf
