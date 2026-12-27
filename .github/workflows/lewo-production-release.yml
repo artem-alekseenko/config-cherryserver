@@ -89,7 +89,6 @@ jobs:
         run: |
           uv python install
           uv sync --locked --no-dev
-          uv run --locked --no-dev ansible-galaxy collection install -r requirements.yml -p ansible/collections
 
       - name: Prepare production SSH and Vault
         if: steps.candidate-v2.outputs.verified == 'true'
